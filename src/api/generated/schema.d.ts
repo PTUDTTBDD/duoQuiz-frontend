@@ -27,6 +27,19 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
+                        /**
+                         * @example {
+                         *       "status": "ok",
+                         *       "service": "duoquiz-backend",
+                         *       "timestamp": "2026-11-21T10:00:00.000Z",
+                         *       "dependencies": {
+                         *         "postgres": "ok",
+                         *         "redis": "ok",
+                         *         "storage": "ok",
+                         *         "docling": "ok"
+                         *       }
+                         *     }
+                         */
                         "application/json": components["schemas"]["HealthResponse"];
                     };
                 };
@@ -58,7 +71,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Register account with email and password */
+        /**
+         * Register account with email and password
+         * @description Đổi email mẫu nếu tài khoản demo đã được đăng ký trước đó. Response trả token để dùng cho nút Authorize.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -66,9 +82,21 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
-                    "application/json": components["schemas"]["RegisterRequest"];
+                    /**
+                     * @example {
+                     *       "email": "student.demo@example.com",
+                     *       "password": "DemoPassword123!",
+                     *       "fullName": "Nguyễn Văn Demo"
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        password: string;
+                        fullName?: string;
+                    };
                 };
             };
             responses: {
@@ -78,20 +106,2456 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
+                        /**
+                         * @example {
+                         *       "accessToken": "<access-token-from-register-or-login>",
+                         *       "refreshToken": "<refresh-token-from-register-or-login>",
+                         *       "user": {
+                         *         "id": "2f6f52fa-60f2-4a36-94b8-21cd4c5d53ef",
+                         *         "email": "student.demo@example.com",
+                         *         "fullName": "Nguyễn Văn Demo",
+                         *         "avatarUrl": null,
+                         *         "reminderEnabled": true,
+                         *         "reminderTime": "20:00"
+                         *       }
+                         *     }
+                         */
                         "application/json": components["schemas"]["AuthTokensResponse"];
                     };
                 };
-                /** @description Validation error */
+                /** @description Error envelope */
                 400: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
                         "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login with email and password
+         * @description Dùng email/password đã tạo ở bước Register.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "student.demo@example.com",
+                     *       "password": "DemoPassword123!"
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        password: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Logged in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accessToken": "<access-token-from-register-or-login>",
+                         *       "refreshToken": "<refresh-token-from-register-or-login>",
+                         *       "user": {
+                         *         "id": "2f6f52fa-60f2-4a36-94b8-21cd4c5d53ef",
+                         *         "email": "student.demo@example.com",
+                         *         "fullName": "Nguyễn Văn Demo",
+                         *         "avatarUrl": null,
+                         *         "reminderEnabled": true,
+                         *         "reminderTime": "20:00"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["AuthTokensResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login or register with a Google ID Token
+         * @description Thay giá trị mẫu bằng Google ID Token thật lấy từ ứng dụng mobile; không dùng OAuth client secret.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "idToken": "<google-id-token-from-mobile>"
+                     *     }
+                     */
+                    "application/json": {
+                        idToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Logged in */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accessToken": "<access-token-from-register-or-login>",
+                         *       "refreshToken": "<refresh-token-from-register-or-login>",
+                         *       "user": {
+                         *         "id": "2f6f52fa-60f2-4a36-94b8-21cd4c5d53ef",
+                         *         "email": "student.demo@example.com",
+                         *         "fullName": "Nguyễn Văn Demo",
+                         *         "avatarUrl": null,
+                         *         "reminderEnabled": true,
+                         *         "reminderTime": "20:00"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["AuthTokensResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rotate refresh token
+         * @description Dán refreshToken từ Register/Login. Sau khi thành công phải thay cả accessToken và refreshToken cũ.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "refreshToken": "<refresh-token-from-register-or-login>"
+                     *     }
+                     */
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Tokens rotated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "accessToken": "<access-token-from-register-or-login>",
+                         *       "refreshToken": "<refresh-token-from-register-or-login>",
+                         *       "user": {
+                         *         "id": "2f6f52fa-60f2-4a36-94b8-21cd4c5d53ef",
+                         *         "email": "student.demo@example.com",
+                         *         "fullName": "Nguyễn Văn Demo",
+                         *         "avatarUrl": null,
+                         *         "reminderEnabled": true,
+                         *         "reminderTime": "20:00"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["AuthTokensResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke refresh token
+         * @description Dán refresh token hiện tại để thu hồi phiên đăng nhập.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "refreshToken": "<current-refresh-token>"
+                     *     }
+                     */
+                    "application/json": {
+                        refreshToken: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Logged out */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a password reset OTP by email
+         * @description Phải dùng email thật đã đăng ký nếu muốn nhận OTP qua SMTP. Response luôn chung chung để không làm lộ tài khoản.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "student.demo@example.com"
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Request accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "message": "Nếu email tồn tại, mã đặt lại mật khẩu sẽ được gửi."
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ForgotPasswordResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a six-digit reset OTP
+         * @description Nhập mã OTP 6 chữ số nhận được qua email. Không chia sẻ hoặc ghi OTP vào source code.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "student.demo@example.com",
+                     *       "code": "123456"
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OTP verified */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "resetToken": "<reset-token-from-verify-otp>"
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ResetTokenResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset password with a short-lived reset token
+         * @description Dán resetToken từ Verify OTP và đặt mật khẩu mới tối thiểu 8 ký tự.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "resetToken": "<reset-token-from-verify-otp>",
+                     *       "newPassword": "NewDemoPassword123!"
+                     *     }
+                     */
+                    "application/json": {
+                        resetToken: string;
+                        newPassword: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Password reset */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get current user profile
+         * @description Bấm Authorize và dán accessToken nhận từ Register/Login trước khi Execute.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Current profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "user": {
+                         *         "id": "2f6f52fa-60f2-4a36-94b8-21cd4c5d53ef",
+                         *         "email": "student.demo@example.com",
+                         *         "fullName": "Nguyễn Văn Demo",
+                         *         "avatarUrl": null,
+                         *         "reminderEnabled": true,
+                         *         "reminderTime": "20:00"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update current user profile and reminder preferences */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "fullName": "Nguyễn Văn Demo",
+                     *       "reminderEnabled": true,
+                     *       "reminderTime": "20:00"
+                     *     }
+                     */
+                    "application/json": {
+                        fullName?: string | null;
+                        reminderEnabled?: boolean;
+                        reminderTime?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated profile */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "user": {
+                         *         "id": "2f6f52fa-60f2-4a36-94b8-21cd4c5d53ef",
+                         *         "email": "student.demo@example.com",
+                         *         "fullName": "Nguyễn Văn Demo",
+                         *         "avatarUrl": null,
+                         *         "reminderEnabled": true,
+                         *         "reminderTime": "20:00"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/subjects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List current user's subjects */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Subject list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "subjects": [
+                         *         {
+                         *           "id": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *           "name": "Cơ sở dữ liệu",
+                         *           "description": "Tài liệu và quiz môn Cơ sở dữ liệu",
+                         *           "color": "#4F46E5",
+                         *           "createdAt": "2026-11-21T10:00:00.000Z",
+                         *           "updatedAt": "2026-11-21T10:00:00.000Z"
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": components["schemas"]["SubjectsResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a subject */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Cơ sở dữ liệu",
+                     *       "description": "Tài liệu và quiz môn Cơ sở dữ liệu",
+                     *       "color": "#4F46E5"
+                     *     }
+                     */
+                    "application/json": {
+                        name: string;
+                        description?: string | null;
+                        color?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Subject created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "subject": {
+                         *         "id": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "name": "Cơ sở dữ liệu",
+                         *         "description": "Tài liệu và quiz môn Cơ sở dữ liệu",
+                         *         "color": "#4F46E5",
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "updatedAt": "2026-11-21T10:00:00.000Z"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["SubjectResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subjects/{subjectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an owned subject */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subjectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Subject details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "subject": {
+                         *         "id": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "name": "Cơ sở dữ liệu",
+                         *         "description": "Tài liệu và quiz môn Cơ sở dữ liệu",
+                         *         "color": "#4F46E5",
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "updatedAt": "2026-11-21T10:00:00.000Z"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["SubjectResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete an owned subject after its PDF documents are removed; related quizzes cascade */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subjectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Subject deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update an owned subject */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subjectId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "Cơ sở dữ liệu nâng cao",
+                     *       "description": "Đã cập nhật mô tả",
+                     *       "color": "#7C3AED"
+                     *     }
+                     */
+                    "application/json": {
+                        name?: string;
+                        description?: string | null;
+                        color?: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Subject updated */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "subject": {
+                         *         "id": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "name": "Cơ sở dữ liệu nâng cao",
+                         *         "description": "Đã cập nhật mô tả",
+                         *         "color": "#7C3AED",
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "updatedAt": "2026-11-21T10:00:00.000Z"
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["SubjectResponse"];
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List owned PDFs */
+        get: {
+            parameters: {
+                query?: {
+                    subjectId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Owned documents */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "documents": [
+                         *         {
+                         *           "id": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *           "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *           "originalFilename": "lecture-01.pdf",
+                         *           "sizeBytes": 102400,
+                         *           "status": "UPLOADED",
+                         *           "pageCount": null,
+                         *           "skippedPages": [],
+                         *           "error": null,
+                         *           "createdAt": "2026-11-21T10:00:00.000Z",
+                         *           "processedAt": null
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": {
+                            documents: components["schemas"]["Document"][];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Create PDF and presigned upload URL
+         * @description Upload raw PDF with PUT to uploadUrl using the returned Content-Type header, then call /process. Maximum 25 MB.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                     *       "originalFilename": "lecture-01.pdf",
+                     *       "mimeType": "application/pdf",
+                     *       "sizeBytes": 102400
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: uuid */
+                        subjectId: string;
+                        originalFilename: string;
+                        /** @enum {string} */
+                        mimeType: "application/pdf";
+                        sizeBytes: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "document": {
+                         *         "id": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "originalFilename": "lecture-01.pdf",
+                         *         "sizeBytes": 102400,
+                         *         "status": "UPLOADED",
+                         *         "pageCount": null,
+                         *         "skippedPages": [],
+                         *         "error": null,
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "processedAt": null
+                         *       },
+                         *       "uploadUrl": "<presigned-put-url>",
+                         *       "uploadMethod": "PUT",
+                         *       "uploadHeaders": {
+                         *         "Content-Type": "application/pdf"
+                         *       },
+                         *       "uploadExpiresInSeconds": 300
+                         *     }
+                         */
+                        "application/json": {
+                            document: components["schemas"]["Document"];
+                            uploadUrl: string;
+                            uploadMethod: string;
+                            uploadHeaders: {
+                                [key: string]: string;
+                            };
+                            uploadExpiresInSeconds: number;
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Document details and skipped page list */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Document details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "document": {
+                         *         "id": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "originalFilename": "lecture-01.pdf",
+                         *         "sizeBytes": 102400,
+                         *         "status": "UPLOADED",
+                         *         "pageCount": null,
+                         *         "skippedPages": [],
+                         *         "error": null,
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "processedAt": null
+                         *       },
+                         *       "pages": []
+                         *     }
+                         */
+                        "application/json": {
+                            document: components["schemas"]["Document"];
+                            pages: {
+                                pageNumber: number;
+                                isSkipped: boolean;
+                                skipReason: string | null;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        /** Delete PDF and its WebP images */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/process": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify uploaded object and enqueue PDF processing */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Queued or already processing */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "document": {
+                         *         "id": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "originalFilename": "lecture-01.pdf",
+                         *         "sizeBytes": 102400,
+                         *         "status": "QUEUED",
+                         *         "pageCount": null,
+                         *         "skippedPages": [],
+                         *         "error": null,
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "processedAt": null
+                         *       },
+                         *       "queued": true
+                         *     }
+                         */
+                        "application/json": {
+                            document: components["schemas"]["Document"];
+                            queued: boolean;
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Poll processing status */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "document": {
+                         *         "id": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "originalFilename": "lecture-01.pdf",
+                         *         "sizeBytes": 102400,
+                         *         "status": "READY",
+                         *         "pageCount": 3,
+                         *         "skippedPages": [
+                         *           {
+                         *             "page_number": 2,
+                         *             "reason": "LOW_TEXT_CONTENT"
+                         *           }
+                         *         ],
+                         *         "error": null,
+                         *         "createdAt": "2026-11-21T10:00:00.000Z",
+                         *         "processedAt": null
+                         *       },
+                         *       "progress": 100
+                         *     }
+                         */
+                        "application/json": {
+                            document: components["schemas"]["Document"];
+                            progress: number;
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{documentId}/pages/{pageNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get signed WebP page URL */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    documentId: string;
+                    pageNumber: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Page image */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "page": {
+                         *         "pageNumber": 1,
+                         *         "width": 1440,
+                         *         "height": 1920,
+                         *         "isSkipped": false,
+                         *         "skipReason": null,
+                         *         "previousPageNumber": null,
+                         *         "nextPageNumber": 2,
+                         *         "imageUrl": "<presigned-webp-url>",
+                         *         "imageExpiresInSeconds": 900
+                         *       }
+                         *     }
+                         */
+                        "application/json": {
+                            page: {
+                                pageNumber: number;
+                                width: number;
+                                height: number;
+                                isSkipped: boolean;
+                                skipReason: string | null;
+                                previousPageNumber: number | null;
+                                nextPageNumber: number | null;
+                                imageUrl: string;
+                                imageExpiresInSeconds: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -107,7 +2571,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Generate or reuse cached quiz from selected PDF documents (1-25 questions) */
+        /**
+         * Generate a quiz from READY documents (or reuse valid user cache)
+         * @description Trả 200 nếu cache hit; trả 202 (GENERATING) nếu cache miss và đẩy job vào BullMQ để FE poll GET /quizzes/{quizId}.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -115,27 +2582,1538 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
-                    "application/json": components["schemas"]["GenerateQuizRequest"];
+                    /**
+                     * @example {
+                     *       "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                     *       "documentIds": [
+                     *         "bce9f36f-f369-49c7-88a9-91f75d66033d"
+                     *       ],
+                     *       "questionCount": 10,
+                     *       "difficulty": "mixed"
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: uuid */
+                        subjectId: string;
+                        documentIds: string[];
+                        /** @default 10 */
+                        questionCount?: number;
+                        /**
+                         * @default mixed
+                         * @enum {string}
+                         */
+                        difficulty?: "easy" | "medium" | "hard" | "mixed";
+                        title?: string;
+                    };
                 };
             };
             responses: {
-                /** @description Quiz generation queued or cache hit returned */
+                /** @description Reused cached READY quiz */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "quiz": {
+                         *         "id": "8b7d4e21-3c65-4e3f-9d1a-6a1f2b3c4d5e",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "title": "Cơ sở dữ liệu — lecture-01",
+                         *         "questionCount": 10,
+                         *         "status": "READY",
+                         *         "promptVersion": "quiz-v1",
+                         *         "documentIds": [
+                         *           "bce9f36f-f369-49c7-88a9-91f75d66033d"
+                         *         ],
+                         *         "createdAt": "2026-11-23T00:00:00.000Z"
+                         *       },
+                         *       "cacheHit": true
+                         *     }
+                         */
+                        "application/json": {
+                            quiz: components["schemas"]["QuizSummary"];
+                            cacheHit: boolean;
+                        };
+                    };
+                };
+                /** @description Quiz generation enqueued */
                 202: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
+                        /**
+                         * @example {
+                         *       "quiz": {
+                         *         "id": "8b7d4e21-3c65-4e3f-9d1a-6a1f2b3c4d5e",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "title": "Cơ sở dữ liệu — lecture-01",
+                         *         "questionCount": 10,
+                         *         "status": "GENERATING",
+                         *         "promptVersion": "quiz-v1",
+                         *         "documentIds": [
+                         *           "bce9f36f-f369-49c7-88a9-91f75d66033d"
+                         *         ],
+                         *         "createdAt": "2026-11-23T00:00:00.000Z"
+                         *       },
+                         *       "cacheHit": false
+                         *     }
+                         */
                         "application/json": {
-                            /** Format: uuid */
-                            quizSetId: string;
+                            quiz: components["schemas"]["QuizSummary"];
                             cacheHit: boolean;
                         };
                     };
                 };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List owned quizzes (optionally filtered by subjectId) */
+        get: {
+            parameters: {
+                query?: {
+                    subjectId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Owned quizzes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "quizzes": [
+                         *         {
+                         *           "id": "8b7d4e21-3c65-4e3f-9d1a-6a1f2b3c4d5e",
+                         *           "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *           "title": "Cơ sở dữ liệu — lecture-01",
+                         *           "questionCount": 10,
+                         *           "status": "READY",
+                         *           "promptVersion": "quiz-v1",
+                         *           "documentIds": [
+                         *             "bce9f36f-f369-49c7-88a9-91f75d66033d"
+                         *           ],
+                         *           "createdAt": "2026-11-23T00:00:00.000Z"
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": {
+                            quizzes: components["schemas"]["QuizSummary"][];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get quiz status, metadata and active questions (without answers) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quizId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Quiz details */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "quiz": {
+                         *         "id": "8b7d4e21-3c65-4e3f-9d1a-6a1f2b3c4d5e",
+                         *         "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *         "title": "Cơ sở dữ liệu — lecture-01",
+                         *         "questionCount": 10,
+                         *         "status": "READY",
+                         *         "promptVersion": "quiz-v1",
+                         *         "documentIds": [
+                         *           "bce9f36f-f369-49c7-88a9-91f75d66033d"
+                         *         ],
+                         *         "createdAt": "2026-11-23T00:00:00.000Z",
+                         *         "error": null
+                         *       },
+                         *       "questions": [
+                         *         {
+                         *           "id": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *           "questionText": "Khóa chính (Primary Key) trong bảng quan hệ có tính chất nào sau đây?",
+                         *           "options": [
+                         *             "Duy nhất và không nhận giá trị NULL",
+                         *             "Có thể trùng lặp giữa các hàng",
+                         *             "Bắt buộc phải là kiểu chuỗi",
+                         *             "Chỉ được phép có tối đa 1 cột"
+                         *           ],
+                         *           "difficulty": "medium",
+                         *           "status": "ACTIVE",
+                         *           "hasSource": true
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": {
+                            quiz: components["schemas"]["QuizSummary"] & {
+                                error: {
+                                    code: string;
+                                    message: string;
+                                } | null;
+                            };
+                            questions: components["schemas"]["QuizQuestionPublic"][];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/quizzes/{quizId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a quiz attempt in IMMEDIATE or REVIEW_AFTER_SUBMIT mode */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    quizId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "mode": "IMMEDIATE"
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {string} */
+                        mode: "IMMEDIATE" | "REVIEW_AFTER_SUBMIT";
+                    };
+                };
+            };
+            responses: {
+                /** @description Attempt created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "attempt": {
+                         *         "id": "9a8b7c6d-4321-4e5f-9a0b-1c2d3e4f5a6b",
+                         *         "quizSetId": "8b7d4e21-3c65-4e3f-9d1a-6a1f2b3c4d5e",
+                         *         "mode": "IMMEDIATE",
+                         *         "totalQuestions": 10,
+                         *         "score": null,
+                         *         "startedAt": "2026-11-23T00:05:00.000Z",
+                         *         "completedAt": null
+                         *       },
+                         *       "questions": [
+                         *         {
+                         *           "id": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *           "questionText": "Khóa chính (Primary Key) trong bảng quan hệ có tính chất nào sau đây?",
+                         *           "options": [
+                         *             "Duy nhất và không nhận giá trị NULL",
+                         *             "Có thể trùng lặp giữa các hàng",
+                         *             "Bắt buộc phải là kiểu chuỗi",
+                         *             "Chỉ được phép có tối đa 1 cột"
+                         *           ],
+                         *           "difficulty": "medium"
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": {
+                            attempt: components["schemas"]["AttemptSummary"];
+                            questions: components["schemas"]["QuizQuestionPublic"][];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{attemptId}/answers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit an answer for a question in an attempt
+         * @description Với mode IMMEDIATE: trả kèm isCorrect, correctIndex, explanation và sources. Với mode REVIEW_AFTER_SUBMIT: chỉ trả xác nhận đã ghi lựa chọn (không lộ đáp án).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    attemptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                     *       "selectedIndex": 0
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: uuid */
+                        questionId: string;
+                        selectedIndex: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Answer recorded */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "attemptId": "9a8b7c6d-4321-4e5f-9a0b-1c2d3e4f5a6b",
+                         *       "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *       "selectedIndex": 0,
+                         *       "alreadyAnswered": false,
+                         *       "recorded": true,
+                         *       "isCorrect": true,
+                         *       "correctIndex": 0,
+                         *       "explanation": "Khóa chính xác định duy nhất mỗi bản ghi và không được phép NULL.",
+                         *       "sources": [
+                         *         {
+                         *           "documentId": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *           "documentName": "lecture-01.pdf",
+                         *           "pageNumber": 1,
+                         *           "bbox": {
+                         *             "x": 0.08,
+                         *             "y": 0.14,
+                         *             "width": 0.84,
+                         *             "height": 0.22
+                         *           }
+                         *         }
+                         *       ],
+                         *       "sourceUnavailableReason": null
+                         *     }
+                         */
+                        "application/json": {
+                            /** Format: uuid */
+                            attemptId: string;
+                            /** Format: uuid */
+                            questionId: string;
+                            selectedIndex: number;
+                            alreadyAnswered: boolean;
+                            recorded: boolean;
+                            isCorrect?: boolean;
+                            correctIndex?: number;
+                            explanation?: string;
+                            sources?: components["schemas"]["QuestionSource"][];
+                            sourceUnavailableReason?: string | null;
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{attemptId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete an attempt, score once, push wrong answers to Leitner Box 1 and return full review
+         * @description Idempotent: gọi lặp trả cùng kết quả, không tạo trùng thẻ Leitner.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    attemptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Attempt completed with full review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "attempt": {
+                         *         "id": "9a8b7c6d-4321-4e5f-9a0b-1c2d3e4f5a6b",
+                         *         "quizSetId": "8b7d4e21-3c65-4e3f-9d1a-6a1f2b3c4d5e",
+                         *         "mode": "REVIEW_AFTER_SUBMIT",
+                         *         "totalQuestions": 10,
+                         *         "score": 8,
+                         *         "startedAt": "2026-11-23T00:05:00.000Z",
+                         *         "completedAt": "2026-11-23T00:12:00.000Z"
+                         *       },
+                         *       "review": [
+                         *         {
+                         *           "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *           "questionText": "Khóa chính (Primary Key) trong bảng quan hệ có tính chất nào sau đây?",
+                         *           "options": [
+                         *             "Duy nhất và không nhận giá trị NULL",
+                         *             "Có thể trùng lặp giữa các hàng",
+                         *             "Bắt buộc phải là kiểu chuỗi",
+                         *             "Chỉ được phép có tối đa 1 cột"
+                         *           ],
+                         *           "difficulty": "medium",
+                         *           "selectedIndex": 0,
+                         *           "correctIndex": 0,
+                         *           "isCorrect": true,
+                         *           "explanation": "Khóa chính xác định duy nhất mỗi bản ghi và không được phép NULL.",
+                         *           "sources": [
+                         *             {
+                         *               "documentId": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *               "documentName": "lecture-01.pdf",
+                         *               "pageNumber": 1,
+                         *               "bbox": {
+                         *                 "x": 0.08,
+                         *                 "y": 0.14,
+                         *                 "width": 0.84,
+                         *                 "height": 0.22
+                         *               }
+                         *             }
+                         *           ],
+                         *           "sourceUnavailableReason": null
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": {
+                            attempt: components["schemas"]["AttemptSummary"];
+                            review: components["schemas"]["AttemptReviewItem"][];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/questions/{questionId}/flags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Flag a question as wrong/unclear (unique per user/question) */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    questionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "reasonCode": "WRONG_SOURCE",
+                     *       "note": "Trang nguồn không khớp với giải thích."
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {string} */
+                        reasonCode: "WRONG_ANSWER" | "WRONG_SOURCE" | "UNCLEAR" | "OFF_TOPIC" | "OTHER";
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Flag created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "flag": {
+                         *         "id": "11111111-2222-4333-8444-555555555555",
+                         *         "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *         "reasonCode": "WRONG_SOURCE",
+                         *         "note": "Trang nguồn không khớp với giải thích.",
+                         *         "createdAt": "2026-11-23T00:15:00.000Z"
+                         *       },
+                         *       "questionStatus": "UNDER_REVIEW"
+                         *     }
+                         */
+                        "application/json": {
+                            flag: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                questionId: string;
+                                reasonCode: string;
+                                note: string | null;
+                                createdAt: string;
+                            };
+                            /** @enum {string} */
+                            questionStatus: "ACTIVE" | "UNDER_REVIEW" | "HIDDEN";
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telemetry/source-opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record when the user explicitly opens a source page */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                     *       "documentId": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                     *       "pageNumber": 1,
+                     *       "attemptId": "9a8b7c6d-4321-4e5f-9a0b-1c2d3e4f5a6b",
+                     *       "hadBbox": true
+                     *     }
+                     */
+                    "application/json": {
+                        /** Format: uuid */
+                        questionId: string;
+                        /** Format: uuid */
+                        documentId: string;
+                        pageNumber: number;
+                        /** Format: uuid */
+                        attemptId?: string;
+                        /** Format: uuid */
+                        reviewEventId?: string;
+                        /** @default false */
+                        hadBbox?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Source open event recorded */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "event": {
+                         *         "id": "22222222-3333-4444-8555-666666666666",
+                         *         "attemptId": "9a8b7c6d-4321-4e5f-9a0b-1c2d3e4f5a6b",
+                         *         "reviewEventId": null,
+                         *         "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *         "documentId": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *         "pageNumber": 1,
+                         *         "hadBbox": true,
+                         *         "openedAt": "2026-11-23T00:16:00.000Z"
+                         *       }
+                         *     }
+                         */
+                        "application/json": {
+                            event: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                attemptId: string | null;
+                                /** Format: uuid */
+                                reviewEventId: string | null;
+                                /** Format: uuid */
+                                questionId: string;
+                                /** Format: uuid */
+                                documentId: string;
+                                pageNumber: number;
+                                hadBbox: boolean;
+                                openedAt: string;
+                            };
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/telemetry/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aggregate all 10 DuoQuiz observability KPIs, LLM usage/cost and hypothesis thresholds */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Aggregated telemetry metrics */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "metrics": {
+                         *         "uploadToReadyRate": {
+                         *           "value": 1,
+                         *           "numerator": 2,
+                         *           "denominator": 2
+                         *         },
+                         *         "skippedPagesRatio": {
+                         *           "value": 0.1,
+                         *           "numerator": 1,
+                         *           "denominator": 10
+                         *         },
+                         *         "quizCompletionRate": {
+                         *           "value": 1,
+                         *           "numerator": 2,
+                         *           "denominator": 2
+                         *         },
+                         *         "sourceOpenRate": {
+                         *           "value": 0.5,
+                         *           "numerator": 1,
+                         *           "denominator": 2
+                         *         },
+                         *         "flagRate": {
+                         *           "value": 0.05,
+                         *           "numerator": 1,
+                         *           "denominator": 20
+                         *         },
+                         *         "wrongToRightRecovery": {
+                         *           "value": 0.75,
+                         *           "numerator": 3,
+                         *           "denominator": 4
+                         *         },
+                         *         "weeklyActiveReviewDays": {
+                         *           "value": 0.4286,
+                         *           "numerator": 3,
+                         *           "denominator": 7
+                         *         },
+                         *         "reminderOptOutRate": {
+                         *           "value": 0,
+                         *           "numerator": 0,
+                         *           "denominator": 1
+                         *         },
+                         *         "costPerReadyDocumentUsd": {
+                         *           "value": 0.00045,
+                         *           "numerator": 0.0009,
+                         *           "denominator": 2
+                         *         },
+                         *         "cacheReuseRate": {
+                         *           "value": 0.3333,
+                         *           "numerator": 1,
+                         *           "denominator": 3
+                         *         },
+                         *         "llmUsage": {
+                         *           "inputTokens": 4200,
+                         *           "outputTokens": 1200,
+                         *           "cachedTokens": 0,
+                         *           "estimatedCostUsd": 0.0009
+                         *         },
+                         *         "hypothesisChecks": {
+                         *           "sourceOpenTargetThreshold": 0.3,
+                         *           "sourceOpenTargetMet": true,
+                         *           "flagAcceptableMaxThreshold": 0.1,
+                         *           "flagStopPipelineThreshold": 0.2,
+                         *           "flagRateStatus": "ACCEPTABLE"
+                         *         }
+                         *       }
+                         *     }
+                         */
+                        "application/json": {
+                            metrics: {
+                                uploadToReadyRate: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                skippedPagesRatio: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                quizCompletionRate: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                sourceOpenRate: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                flagRate: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                wrongToRightRecovery: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                weeklyActiveReviewDays: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                reminderOptOutRate: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                costPerReadyDocumentUsd: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                cacheReuseRate: {
+                                    value: number;
+                                    numerator: number;
+                                    denominator: number;
+                                };
+                                llmUsage: {
+                                    inputTokens: number;
+                                    outputTokens: number;
+                                    cachedTokens: number;
+                                    estimatedCostUsd: number;
+                                };
+                                hypothesisChecks: {
+                                    sourceOpenTargetThreshold: number;
+                                    sourceOpenTargetMet: boolean | null;
+                                    flagAcceptableMaxThreshold: number;
+                                    flagStopPipelineThreshold: number;
+                                    /** @enum {string} */
+                                    flagRateStatus: "INSUFFICIENT_DATA" | "ACCEPTABLE" | "WARNING" | "STOP_AND_FIX_PIPELINE";
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/due": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List due Leitner review cards (nextReviewAt <= now) and Box 1-4 summary
+         * @description Chỉ trả thẻ của user đã đến hạn ôn (UTC), không lộ đáp án trước khi trả lời.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    subjectId?: string;
+                    limit?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Due review cards */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "summary": {
+                         *         "totalCards": 4,
+                         *         "dueCount": 1,
+                         *         "masteredCount": 1,
+                         *         "boxes": {
+                         *           "box1": 2,
+                         *           "box2": 1,
+                         *           "box3": 0,
+                         *           "box4": 1
+                         *         }
+                         *       },
+                         *       "dueCards": [
+                         *         {
+                         *           "cardId": "33333333-4444-4555-8666-777777777777",
+                         *           "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *           "subjectId": "a9484cc4-d991-4e9e-8329-f4a707761640",
+                         *           "subjectName": "Cơ sở dữ liệu",
+                         *           "box": 1,
+                         *           "intervalDays": 1,
+                         *           "wrongCount": 1,
+                         *           "correctStreak": 0,
+                         *           "status": "ACTIVE",
+                         *           "lastReviewedAt": null,
+                         *           "nextReviewAt": "2026-11-23T00:00:00.000Z",
+                         *           "question": {
+                         *             "id": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *             "questionText": "Khóa chính (Primary Key) trong bảng quan hệ có tính chất nào sau đây?",
+                         *             "options": [
+                         *               "Duy nhất và không nhận giá trị NULL",
+                         *               "Có thể trùng lặp giữa các hàng",
+                         *               "Bắt buộc phải là kiểu chuỗi",
+                         *               "Chỉ được phép có tối đa 1 cột"
+                         *             ],
+                         *             "difficulty": "medium"
+                         *           }
+                         *         }
+                         *       ]
+                         *     }
+                         */
+                        "application/json": {
+                            summary: {
+                                totalCards: number;
+                                dueCount: number;
+                                masteredCount: number;
+                                boxes: {
+                                    box1: number;
+                                    box2: number;
+                                    box3: number;
+                                    box4: number;
+                                };
+                            };
+                            dueCards: {
+                                /** Format: uuid */
+                                cardId: string;
+                                /** Format: uuid */
+                                questionId: string;
+                                /** Format: uuid */
+                                subjectId: string;
+                                subjectName: string;
+                                box: number;
+                                intervalDays: number;
+                                wrongCount: number;
+                                correctStreak: number;
+                                /** @enum {string} */
+                                status: "ACTIVE" | "MASTERED";
+                                lastReviewedAt: string | null;
+                                nextReviewAt: string;
+                                question: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    questionText: string;
+                                    options: string[];
+                                    difficulty: string;
+                                };
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -151,7 +4129,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Submit review answer and update 4-box Leitner schedule */
+        /**
+         * Submit an answer for a due Leitner review card (Box 1-4: 1/3/7/14 days)
+         * @description Server tự chấm điểm. Đúng tăng hộp tối đa 4 (MASTERED), sai về Box 1. Gọi lặp khi thẻ chưa đến hạn trả alreadyReviewed=true và không thăng hộp hai lần.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -161,19 +4142,135 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
-                    "application/json": components["schemas"]["LeitnerAnswerRequest"];
+                    /**
+                     * @example {
+                     *       "selectedIndex": 0
+                     *     }
+                     */
+                    "application/json": {
+                        selectedIndex: number;
+                    };
                 };
             };
             responses: {
-                /** @description Graded and Leitner card updated */
+                /** @description Review graded and Leitner box updated */
                 200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["LeitnerAnswerResponse"];
+                        /**
+                         * @example {
+                         *       "reviewEventId": "44444444-5555-4666-8777-888888888888",
+                         *       "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
+                         *       "selectedIndex": 0,
+                         *       "alreadyReviewed": false,
+                         *       "isCorrect": true,
+                         *       "correctIndex": 0,
+                         *       "explanation": "Khóa chính xác định duy nhất mỗi bản ghi và không được phép NULL.",
+                         *       "sources": [
+                         *         {
+                         *           "documentId": "bce9f36f-f369-49c7-88a9-91f75d66033d",
+                         *           "documentName": "lecture-01.pdf",
+                         *           "pageNumber": 1,
+                         *           "bbox": {
+                         *             "x": 0.08,
+                         *             "y": 0.14,
+                         *             "width": 0.84,
+                         *             "height": 0.22
+                         *           }
+                         *         }
+                         *       ],
+                         *       "sourceUnavailableReason": null,
+                         *       "previousBox": 1,
+                         *       "newBox": 2,
+                         *       "intervalDays": 3,
+                         *       "status": "ACTIVE",
+                         *       "correctStreak": 1,
+                         *       "wrongCount": 1,
+                         *       "nextReviewAt": "2026-11-26T00:00:00.000Z"
+                         *     }
+                         */
+                        "application/json": {
+                            /** Format: uuid */
+                            reviewEventId: string | null;
+                            /** Format: uuid */
+                            questionId: string;
+                            selectedIndex: number;
+                            alreadyReviewed: boolean;
+                            isCorrect: boolean;
+                            correctIndex: number;
+                            explanation: string;
+                            sources: components["schemas"]["QuestionSource"][];
+                            sourceUnavailableReason: string | null;
+                            previousBox: number;
+                            newBox: number;
+                            intervalDays: number;
+                            /** @enum {string} */
+                            status: "ACTIVE" | "MASTERED";
+                            correctStreak: number;
+                            wrongCount: number;
+                            nextReviewAt: string;
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
                     };
                 };
             };
@@ -204,18 +4301,20 @@ export interface components {
                 docling: "ok" | "degraded" | "down";
             };
         };
+        PublicUser: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            fullName: string | null;
+            avatarUrl: string | null;
+            reminderEnabled: boolean;
+            reminderTime: string;
+        };
         AuthTokensResponse: {
             accessToken: string;
             refreshToken: string;
-            user: {
-                /** Format: uuid */
-                id: string;
-                /** Format: email */
-                email: string;
-                fullName: string | null;
-                reminderEnabled: boolean;
-                reminderTime: string;
-            };
+            user: components["schemas"]["PublicUser"];
         };
         ErrorEnvelope: {
             error: {
@@ -227,31 +4326,111 @@ export interface components {
                 };
             };
         };
-        RegisterRequest: {
-            /** Format: email */
-            email: string;
-            password: string;
-            fullName?: string;
+        ForgotPasswordResponse: {
+            message: string;
         };
-        GenerateQuizRequest: {
+        ResetTokenResponse: {
+            resetToken: string;
+        };
+        UserResponse: {
+            user: components["schemas"]["PublicUser"];
+        };
+        Subject: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            description: string | null;
+            color: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        SubjectsResponse: {
+            subjects: components["schemas"]["Subject"][];
+        };
+        SubjectResponse: {
+            subject: components["schemas"]["Subject"];
+        };
+        Document: {
+            /** Format: uuid */
+            id: string;
             /** Format: uuid */
             subjectId: string;
-            documentIds: string[];
-            /** @default 10 */
+            originalFilename: string;
+            sizeBytes: number;
+            /** @enum {string} */
+            status: "UPLOADED" | "QUEUED" | "PARSING" | "READY" | "FAILED_PARSING";
+            pageCount: number | null;
+            skippedPages: {
+                page_number: number;
+                reason: string;
+            }[];
+            error: {
+                code: string;
+                message: string | null;
+            } | null;
+            createdAt: string;
+            processedAt: string | null;
+        };
+        QuizSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            subjectId: string;
+            title: string;
             questionCount: number;
+            /** @enum {string} */
+            status: "GENERATING" | "READY" | "FAILED_LLM";
+            promptVersion: string;
+            documentIds: string[];
+            createdAt: string;
         };
-        LeitnerAnswerResponse: {
-            isCorrect: boolean;
+        QuizQuestionPublic: {
+            /** Format: uuid */
+            id: string;
+            questionText: string;
+            options: string[];
+            difficulty: string;
+            status?: string;
+            hasSource?: boolean;
+        };
+        AttemptSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            quizSetId: string;
+            /** @enum {string} */
+            mode: "IMMEDIATE" | "REVIEW_AFTER_SUBMIT";
+            totalQuestions: number;
+            score: number | null;
+            startedAt: string;
+            completedAt: string | null;
+        };
+        QuestionSource: {
+            /** Format: uuid */
+            documentId: string;
+            documentName: string;
+            pageNumber: number;
+            bbox: {
+                x: number;
+                y: number;
+                width: number;
+                height: number;
+            } | null;
+        };
+        AttemptReviewItem: {
+            /** Format: uuid */
+            questionId: string;
+            questionText: string;
+            options: string[];
+            difficulty: string;
+            selectedIndex: number | null;
             correctIndex: number;
+            isCorrect: boolean;
             explanation: string;
-            previousBox: number;
-            newBox: number;
-            intervalDays: number;
-            /** Format: date-time */
-            nextReviewAt: string;
-        };
-        LeitnerAnswerRequest: {
-            selectedIndex: number;
+            sources: components["schemas"]["QuestionSource"][];
+            sourceUnavailableReason: string | null;
         };
     };
     responses: never;
