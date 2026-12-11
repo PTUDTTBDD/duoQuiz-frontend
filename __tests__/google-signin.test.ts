@@ -35,6 +35,7 @@ import {
   GoogleSignInError,
   resetGoogleSignInStateForTests,
   signInWithGoogle,
+  signOutGoogleSafely,
 } from "@/features/auth/services/google-signin.service";
 
 const fakeSession = {
@@ -123,7 +124,8 @@ describe("google-signin.service", () => {
     });
   });
 
-  it("propagates backend ApiClientError such as 409 EMAIL_PASSWORD_ACCOUNT_EXISTS", async () => {
+  it("clears cached Google session before signIn and after backend 409 so account picker reopens on retry", async () => {
+    mockSignOut.mockResolvedValue(null);
     mockSignIn.mockResolvedValue({
       type: "success",
       data: { idToken: "valid-google-id-token" },
@@ -136,5 +138,40 @@ describe("google-signin.service", () => {
       status: 409,
       code: "EMAIL_PASSWORD_ACCOUNT_EXISTS",
     });
+
+    // 1 lần signOut trước signIn (xóa cache cũ) + 1 lần signOut ngay sau khi backend từ chối 409
+    expect(mockSignOut).toHaveBeenCalledTimes(2);
+    expect(mockSignOut.mock.invocationCallOrder[0]).toBeLessThan(
+      mockSignIn.mock.invocationCallOrder[0]
+    );
+    expect(mockSignOut.mock.invocationCallOrder[1]).toBeGreaterThan(
+      mockLoginWithGoogle.mock.invocationCallOrder[0]
+    );
+  });
+
+  it("still opens signIn cleanly even if pre-signIn signOut throws", async () => {
+    mockSignOut.mockRejectedValueOnce(new Error("no active session"));
+    mockSignIn.mockResolvedValue({
+      type: "success",
+      data: { idToken: "fresh-google-id-token" },
+    });
+    mockLoginWithGoogle.mockResolvedValue(fakeSession);
+
+    const result = await signInWithGoogle();
+
+    expect(result).toEqual({ status: "success", session: fakeSession });
+    expect(mockSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it("configures GoogleSignin before calling signOut in signOutGoogleSafely after app restart", async () => {
+    mockSignOut.mockResolvedValue(null);
+
+    await signOutGoogleSafely();
+
+    expect(mockConfigure).toHaveBeenCalledWith({
+      webClientId: "123456-test.apps.googleusercontent.com",
+      scopes: ["profile", "email"],
+    });
+    expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 });

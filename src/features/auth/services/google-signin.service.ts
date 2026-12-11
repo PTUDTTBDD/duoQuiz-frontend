@@ -81,14 +81,29 @@ export function configureGoogleSignIn(): typeof GoogleSigninModuleType {
   return mod;
 }
 
+async function clearCachedGoogleSession(
+  googleSignin: typeof GoogleSigninModuleType.GoogleSignin
+): Promise<void> {
+  try {
+    await googleSignin.signOut();
+  } catch {
+    // Bỏ qua nếu chưa có phiên Google nào đang lưu trên thiết bị.
+  }
+}
+
 export async function signInWithGoogle(): Promise<GoogleSignInFlowResult> {
   const mod = configureGoogleSignIn();
   const { GoogleSignin, isCancelledResponse, isErrorWithCode, isSuccessResponse, statusCodes } = mod;
+  let signedInOnDevice = false;
 
   try {
     if (Platform.OS === "android") {
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
     }
+
+    // Xóa phiên Google đã cache trên thiết bị trước khi gọi signIn() để Android/iOS
+    // luôn mở hộp thoại chọn tài khoản thay vì tự động chọn lại tài khoản cũ bị từ chối.
+    await clearCachedGoogleSession(GoogleSignin);
 
     const response = await GoogleSignin.signIn();
 
@@ -102,6 +117,8 @@ export async function signInWithGoogle(): Promise<GoogleSignInFlowResult> {
         "Không thể hoàn tất đăng nhập Google. Vui lòng thử lại."
       );
     }
+
+    signedInOnDevice = true;
 
     let idToken = response.data.idToken;
     if (!idToken) {
@@ -119,6 +136,12 @@ export async function signInWithGoogle(): Promise<GoogleSignInFlowResult> {
     const session = await loginWithGoogle(idToken);
     return { status: "success", session };
   } catch (error) {
+    // Nếu Google Play Services đã đăng nhập thành công nhưng bước xác thực với backend thất bại
+    // (VD: 409 email đã đăng ký bằng mật khẩu, lỗi mạng...), phải signOut ngay để tránh kẹt tài khoản cũ.
+    if (signedInOnDevice) {
+      await clearCachedGoogleSession(GoogleSignin);
+    }
+
     if (error instanceof GoogleSignInError || error instanceof ApiClientError) {
       throw error;
     }
@@ -161,10 +184,11 @@ export async function signOutGoogleSafely(): Promise<void> {
     return;
   }
   try {
-    const mod = loadGoogleSigninModule();
-    await mod.GoogleSignin.signOut();
+    // Đảm bảo GoogleSignin.configure() đã khởi tạo _apiClient trên Android cả khi app vừa mở lại.
+    const mod = configureGoogleSignIn();
+    await clearCachedGoogleSession(mod.GoogleSignin);
   } catch {
-    // Bỏ qua nếu người dùng chưa đăng nhập bằng Google.
+    // Bỏ qua nếu chưa cấu hình hoặc người dùng chưa đăng nhập bằng Google.
   }
 }
 
