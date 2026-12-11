@@ -88,8 +88,12 @@ jobs:
       - name: Install dependencies (hoisted for Expo/Gradle)
         shell: bash
         run: |
-          echo "node-linker=hoisted" >> .npmrc
+          echo "=== Commit đang build ==="
+          git log -1 --oneline
+          printf "\nnode-linker=hoisted\n" >> .npmrc
           pnpm install --frozen-lockfile
+          echo "=== Kiểm tra hoisted node_modules ==="
+          ls -ld node_modules/babel-preset-expo node_modules/@babel/core
 
       - name: Run quality checks before build
         run: |
@@ -98,14 +102,17 @@ jobs:
           pnpm test -- --watchAll=false
 
       - name: Expo Prebuild (Android native project)
-        run: CI=1 npx expo prebuild --platform android --clean
+        run: CI=1 npx expo prebuild --platform android --clean --no-install
 
       - name: Decode release keystore & configure Gradle signing
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/duoquiz-release.keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/duoquiz-release.keystore
+          keytool -list -keystore android/app/duoquiz-release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
           node scripts/configure-android-signing.mjs
 
       - name: Build Signed Release APK
@@ -131,7 +138,21 @@ jobs:
           cp "$APK_SRC" "release-output/${{ steps.meta.outputs.apk_name }}"
           ls -lh "release-output/${{ steps.meta.outputs.apk_name }}"
           echo "=== Thông tin chứng chỉ ký APK (đối chiếu SHA-1 với Google Cloud Console) ==="
-          keytool -printcert -jarfile "release-output/${{ steps.meta.outputs.apk_name }}" | grep -E "Owner:|SHA1:|SHA256:"
+          APKSIGNER="$(ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            CERT_INFO="$("$APKSIGNER" verify --print-certs "release-output/${{ steps.meta.outputs.apk_name }}")"
+            echo "$CERT_INFO"
+            if echo "$CERT_INFO" | grep -qi "Android Debug"; then
+              echo "::error::APK đang bị ký bằng debug keystore thay vì release keystore!"
+              exit 1
+            fi
+            SHA1_RAW="$(echo "$CERT_INFO" | awk -F': ' '/SHA-1 digest:/ {print $2; exit}')"
+            if [ -n "$SHA1_RAW" ]; then
+              echo "SHA-1 (định dạng Google Cloud Console): $(echo "$SHA1_RAW" | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')"
+            fi
+          else
+            keytool -printcert -jarfile "release-output/${{ steps.meta.outputs.apk_name }}" | grep -E "Owner:|SHA1:|SHA256:" || true
+          fi
 
       - name: Cleanup keystore from runner
         if: always()
