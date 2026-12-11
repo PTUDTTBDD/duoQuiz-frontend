@@ -6,14 +6,20 @@ export const styles = StyleSheet.create({
   card: {
     borderRadius: radii.lg,
     borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+    overflow: "hidden",
+  },
+  mainPressArea: {
+    flex: 1,
     padding: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.ms + 2,
-    flex: 1,
   },
   pressed: {
-    opacity: 0.88,
+    opacity: 0.85,
   },
   iconWrap: {
     width: 48,
@@ -42,9 +48,9 @@ export const styles = StyleSheet.create({
   actionButton: {
     minWidth: touchTargets.minTap,
     minHeight: touchTargets.minTap,
+    paddingHorizontal: spacing.sm,
     alignItems: "center",
     justifyContent: "center",
-    marginRight: -spacing.xs,
+    marginRight: spacing.xs,
   },
 });
-

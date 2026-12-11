@@ -25,55 +25,53 @@ export function CourseCard({
   const { colors } = useAppTheme();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.card,
         {
           backgroundColor: colors.surface,
           borderColor: colors.border,
         },
-        pressed ? styles.pressed : null,
         style,
       ]}
     >
-      <View
-        style={[
-          styles.iconWrap,
-          { backgroundColor: colors.primarySoft },
-        ]}
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [styles.mainPressArea, pressed ? styles.pressed : null]}
       >
-        <BookOpen
-          size={22}
-          strokeWidth={2}
-          color={accentColor || colors.textPrimary}
-        />
-      </View>
+        <View style={[styles.iconWrap, { backgroundColor: colors.primarySoft }]}>
+          <BookOpen
+            size={22}
+            strokeWidth={2}
+            color={accentColor || colors.textPrimary}
+          />
+        </View>
 
-      <View style={styles.content}>
-        <Text
-          numberOfLines={1}
-          style={[styles.title, { color: colors.textPrimary }]}
-          maxFontSizeMultiplier={1.25}
-        >
-          {title}
-        </Text>
-        <Text
-          numberOfLines={1}
-          style={[styles.meta, { color: colors.textMuted }]}
-          maxFontSizeMultiplier={1.25}
-        >
-          {subtitle}
-        </Text>
-        <Text
-          numberOfLines={1}
-          style={[styles.status, { color: colors.primaryDark }]}
-          maxFontSizeMultiplier={1.25}
-        >
-          {statusLabel}
-        </Text>
-      </View>
+        <View style={styles.content}>
+          <Text
+            numberOfLines={1}
+            style={[styles.title, { color: colors.textPrimary }]}
+            maxFontSizeMultiplier={1.25}
+          >
+            {title}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[styles.meta, { color: colors.textMuted }]}
+            maxFontSizeMultiplier={1.25}
+          >
+            {subtitle}
+          </Text>
+          <Text
+            numberOfLines={1}
+            style={[styles.status, { color: colors.primaryDark }]}
+            maxFontSizeMultiplier={1.25}
+          >
+            {statusLabel}
+          </Text>
+        </View>
+      </Pressable>
 
       {onMorePress ? (
         <Pressable
@@ -81,11 +79,11 @@ export function CourseCard({
           accessibilityLabel={`Tùy chọn cho môn ${title}`}
           hitSlop={8}
           onPress={onMorePress}
-          style={styles.actionButton}
+          style={({ pressed }) => [styles.actionButton, pressed ? styles.pressed : null]}
         >
           <MoreVertical size={20} strokeWidth={2} color={colors.textMuted} />
         </Pressable>
       ) : null}
-    </Pressable>
+    </View>
   );
 }
