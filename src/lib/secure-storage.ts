@@ -1,27 +1,108 @@
+import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 const ACCESS_TOKEN_KEY = "duoquiz.access_token";
 const REFRESH_TOKEN_KEY = "duoquiz.refresh_token";
+const AUTH_PROVIDER_KEY = "duoquiz.auth_provider";
+const THEME_MODE_KEY = "duoquiz.theme_mode";
+const ONBOARDING_SEEN_KEY = "duoquiz.onboarding_seen";
+
+export type AuthProviderType = "email" | "google";
+export type ThemeMode = "light" | "dark" | "system";
+
+const memoryFallback = new Map<string, string>();
+
+async function setItem(key: string, value: string): Promise<void> {
+  if (Platform.OS === "web") {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(key, value);
+        return;
+      }
+    } catch {
+      // Fallback to in-memory map if web storage is unavailable
+    }
+    memoryFallback.set(key, value);
+    return;
+  }
+  await SecureStore.setItemAsync(key, value);
+}
+
+async function getItem(key: string): Promise<string | null> {
+  if (Platform.OS === "web") {
+    try {
+      if (typeof localStorage !== "undefined") {
+        return localStorage.getItem(key);
+      }
+    } catch {
+      // Fallback to in-memory map
+    }
+    return memoryFallback.get(key) ?? null;
+  }
+  return SecureStore.getItemAsync(key);
+}
+
+async function deleteItem(key: string): Promise<void> {
+  if (Platform.OS === "web") {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.removeItem(key);
+        return;
+      }
+    } catch {
+      // Fallback
+    }
+    memoryFallback.delete(key);
+    return;
+  }
+  await SecureStore.deleteItemAsync(key);
+}
 
 export async function saveAuthTokens(accessToken: string, refreshToken: string): Promise<void> {
   await Promise.all([
-    SecureStore.setItemAsync(ACCESS_TOKEN_KEY, accessToken),
-    SecureStore.setItemAsync(REFRESH_TOKEN_KEY, refreshToken),
+    setItem(ACCESS_TOKEN_KEY, accessToken),
+    setItem(REFRESH_TOKEN_KEY, refreshToken),
   ]);
 }
 
 export async function getAccessToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+  return getItem(ACCESS_TOKEN_KEY);
 }
 
 export async function getRefreshToken(): Promise<string | null> {
-  return SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+  return getItem(REFRESH_TOKEN_KEY);
+}
+
+export async function saveAuthProvider(provider: AuthProviderType): Promise<void> {
+  await setItem(AUTH_PROVIDER_KEY, provider);
+}
+
+export async function getAuthProvider(): Promise<AuthProviderType | null> {
+  const val = await getItem(AUTH_PROVIDER_KEY);
+  return val === "email" || val === "google" ? val : null;
 }
 
 export async function clearAuthTokens(): Promise<void> {
   await Promise.all([
-    SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY),
-    SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY),
+    deleteItem(ACCESS_TOKEN_KEY),
+    deleteItem(REFRESH_TOKEN_KEY),
+    deleteItem(AUTH_PROVIDER_KEY),
   ]);
 }
 
+export async function saveThemeMode(mode: ThemeMode): Promise<void> {
+  await setItem(THEME_MODE_KEY, mode);
+}
+
+export async function getThemeMode(): Promise<ThemeMode> {
+  const val = await getItem(THEME_MODE_KEY);
+  return val === "light" || val === "dark" || val === "system" ? val : "light";
+}
+
+export async function setOnboardingSeen(seen: boolean): Promise<void> {
+  await setItem(ONBOARDING_SEEN_KEY, seen ? "1" : "0");
+}
+
+export async function getOnboardingSeen(): Promise<boolean> {
+  return (await getItem(ONBOARDING_SEEN_KEY)) === "1";
+}
