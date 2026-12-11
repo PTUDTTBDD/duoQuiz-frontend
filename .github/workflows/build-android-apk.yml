@@ -111,8 +111,23 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > android/app/duoquiz-release.keystore
-          keytool -list -keystore android/app/duoquiz-release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null
+          printf '%s\n' "$ANDROID_KEYSTORE_BASE64" \
+            | sed '/^-----BEGIN /d; /^-----END /d' \
+            | tr -d '[:space:]' \
+            | base64 --decode > android/app/duoquiz-release.keystore
+
+          echo "=== Kiểm tra tệp keystore sau khi giải mã ==="
+          ls -lh android/app/duoquiz-release.keystore
+          file android/app/duoquiz-release.keystore || true
+
+          if ! KEYTOOL_OUT="$(keytool -list -keystore android/app/duoquiz-release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" 2>&1)"; then
+            echo "::error::Không thể mở keystore hoặc không tìm thấy alias. Chi tiết từ keytool:"
+            echo "$KEYTOOL_OUT"
+            echo "=== Danh sách alias hiện có trong keystore (nếu mở được bằng storepass) ==="
+            keytool -list -keystore android/app/duoquiz-release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" 2>&1 || true
+            exit 1
+          fi
+          echo "Keystore & alias hợp lệ."
           node scripts/configure-android-signing.mjs
 
       - name: Build Signed Release APK
