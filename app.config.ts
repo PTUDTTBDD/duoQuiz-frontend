@@ -5,11 +5,24 @@ const config: ExpoConfig = {
   slug: "duoquiz",
   version: "0.1.0",
   scheme: process.env.EXPO_PUBLIC_APP_SCHEME ?? "duoquiz",
-  orientation: "portrait",
-  userInterfaceStyle: "light",
+  orientation: "default",
+  userInterfaceStyle: "automatic",
+  icon: "./assets/images/icon.png",
   plugins: [
     "expo-router",
     "expo-secure-store",
+    // Trên Android không dùng Firebase, @react-native-google-signin/google-signin tự autolink mà không cần google-services.json.
+    // Chỉ bật plugin withoutFirebase khi có EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME cho iOS.
+    ...(process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME
+      ? [
+          [
+            "@react-native-google-signin/google-signin",
+            {
+              iosUrlScheme: process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME
+            }
+          ] as [string, { iosUrlScheme: string }]
+        ]
+      : []),
     [
       "expo-notifications",
       {
@@ -20,7 +33,8 @@ const config: ExpoConfig = {
   android: {
     package: "com.ptudttbdd.duoquiz",
     adaptiveIcon: {
-      backgroundColor: "#2563EB"
+      foregroundImage: "./assets/images/adaptive-icon.png",
+      backgroundColor: "#FFFFFF"
     }
   },
   ios: {

@@ -1,0 +1,289 @@
+import type { ReactNode } from "react";
+import Svg, { Circle, Line, Path, Polyline, Rect } from "react-native-svg";
+
+export interface LucideIconProps {
+  size?: number;
+  color?: string;
+  strokeWidth?: number;
+}
+
+function IconBase({
+  size = 24,
+  color = "#10172B",
+  strokeWidth = 2,
+  children,
+}: LucideIconProps & { children: ReactNode }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </Svg>
+  );
+}
+
+export function Home(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+      <Path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+    </IconBase>
+  );
+}
+
+export function Folder(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+    </IconBase>
+  );
+}
+
+export function ListChecks(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m3 17 2 2 4-4" />
+      <Path d="m3 7 2 2 4-4" />
+      <Path d="M13 6h8" />
+      <Path d="M13 12h8" />
+      <Path d="M13 18h8" />
+    </IconBase>
+  );
+}
+
+export function SlidersHorizontal(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Line x1="21" x2="14" y1="4" y2="4" />
+      <Line x1="10" x2="3" y1="4" y2="4" />
+      <Line x1="21" x2="12" y1="12" y2="12" />
+      <Line x1="8" x2="3" y1="12" y2="12" />
+      <Line x1="21" x2="16" y1="20" y2="20" />
+      <Line x1="12" x2="3" y1="20" y2="20" />
+      <Line x1="14" x2="14" y1="2" y2="6" />
+      <Line x1="8" x2="8" y1="10" y2="14" />
+      <Line x1="16" x2="16" y1="18" y2="22" />
+    </IconBase>
+  );
+}
+
+export function BookOpen(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M12 7v14" />
+      <Path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z" />
+    </IconBase>
+  );
+}
+
+export function BookOpenCheck(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M12 21V7" />
+      <Path d="m16 12 2 2 4-4" />
+      <Path d="M22 6V4a1 1 0 0 0-1-1h-5a4 4 0 0 0-4 4 4 4 0 0 0-4-4H3a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6a3 3 0 0 1 3 3 3 3 0 0 1 3-3h6a1 1 0 0 0 1-1v-1.3" />
+    </IconBase>
+  );
+}
+
+export function Search(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="11" cy="11" r="8" />
+      <Path d="m21 21-4.3-4.3" />
+    </IconBase>
+  );
+}
+
+export function X(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M18 6 6 18" />
+      <Path d="m6 6 12 12" />
+    </IconBase>
+  );
+}
+
+export function Eye(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+      <Circle cx="12" cy="12" r="3" />
+    </IconBase>
+  );
+}
+
+export function EyeOff(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
+      <Path d="M14.084 14.158a3 3 0 0 1-4.242-4.242" />
+      <Path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143" />
+      <Path d="m2 2 20 20" />
+    </IconBase>
+  );
+}
+
+export function Plus(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M5 12h14" />
+      <Path d="M12 5v14" />
+    </IconBase>
+  );
+}
+
+export function MoreVertical(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="12" cy="12" r="1" />
+      <Circle cx="12" cy="5" r="1" />
+      <Circle cx="12" cy="19" r="1" />
+    </IconBase>
+  );
+}
+
+export function Pencil(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" />
+      <Path d="m15 5 4 4" />
+    </IconBase>
+  );
+}
+
+export function Trash2(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M3 6h18" />
+      <Path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+      <Path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+      <Line x1="10" x2="10" y1="11" y2="17" />
+      <Line x1="14" x2="14" y1="11" y2="17" />
+    </IconBase>
+  );
+}
+
+export function ArrowLeft(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m12 19-7-7 7-7" />
+      <Path d="M19 12H5" />
+    </IconBase>
+  );
+}
+
+export function ArrowRight(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M5 12h14" />
+      <Path d="m12 5 7 7-7 7" />
+    </IconBase>
+  );
+}
+
+export function ChevronRight(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m9 18 6-6-6-6" />
+    </IconBase>
+  );
+}
+
+export function User(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+      <Circle cx="12" cy="7" r="4" />
+    </IconBase>
+  );
+}
+
+export function Palette(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="13.5" cy="6.5" r=".5" />
+      <Circle cx="17.5" cy="10.5" r=".5" />
+      <Circle cx="8.5" cy="7.5" r=".5" />
+      <Circle cx="6.5" cy="12.5" r=".5" />
+      <Path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
+    </IconBase>
+  );
+}
+
+export function Bell(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M10.268 21a2 2 0 0 0 3.464 0" />
+      <Path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+    </IconBase>
+  );
+}
+
+export function BellRing(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M10.268 21a2 2 0 0 0 3.464 0" />
+      <Path d="M22 8c0-2.3-.8-4.3-2-6" />
+      <Path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+      <Path d="M4 2C2.8 3.7 2 5.7 2 8" />
+    </IconBase>
+  );
+}
+
+export function KeyRound(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" />
+      <Circle cx="16.5" cy="7.5" r=".5" />
+    </IconBase>
+  );
+}
+
+export function LogOut(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+      <Polyline points="16 17 21 12 16 7" />
+      <Line x1="21" x2="9" y1="12" y2="12" />
+    </IconBase>
+  );
+}
+
+export function FileText(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <Path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <Path d="M10 9H8" />
+      <Path d="M16 13H8" />
+      <Path d="M16 17H8" />
+    </IconBase>
+  );
+}
+
+export function CheckCircle2(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="12" cy="12" r="10" />
+      <Path d="m9 12 2 2 4-4" />
+    </IconBase>
+  );
+}
+
+export function Sparkles(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+      <Rect width="2" height="2" x="19" y="3" rx="1" />
+    </IconBase>
+  );
+}
+
