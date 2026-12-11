@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
-import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
+import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { registerWithEmail } from "@/features/auth/api/auth.api";
 import { GoogleSignInError, signInWithGoogle } from "@/features/auth/services/google-signin.service";
@@ -36,11 +37,15 @@ export function SignUpPage() {
   const { colors } = useAppTheme();
   const { isTablet } = useResponsive();
   const setSession = useAuthStore((state) => state.setSession);
+  const hasSeenOnboarding = useAuthStore((state) => state.hasSeenOnboarding);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [registeredSuccess, setRegisteredSuccess] = useState(false);
+  const emailInputRef = useRef<DuoQuizInputRef | null>(null);
+  const passwordInputRef = useRef<DuoQuizInputRef | null>(null);
+  const confirmPasswordInputRef = useRef<DuoQuizInputRef | null>(null);
 
   const isBusy = isSubmitting || isGoogleLoading;
 
@@ -83,8 +88,12 @@ export function SignUpPage() {
       if (result.status === "cancelled") {
         return;
       }
-      await setSession(result.session, "google");
-      setRegisteredSuccess(true);
+      const { hasSeenOnboarding: seen } = await setSession(result.session, "google");
+      if (seen) {
+        router.replace("/(tabs)/home");
+      } else {
+        setRegisteredSuccess(true);
+      }
     } catch (error) {
       if (error instanceof GoogleSignInError || error instanceof ApiClientError) {
         setErrorMessage(error.message);
@@ -129,7 +138,9 @@ export function SignUpPage() {
               <DuoQuizButton
                 label="Khám phá DuoQuiz"
                 variant="primary"
-                onPress={() => router.replace("/(tabs)/home")}
+                onPress={() =>
+                  router.replace((hasSeenOnboarding ? "/(tabs)/home" : "/onboarding") as Href)
+                }
               />
             </View>
           </ResponsiveContainer>
@@ -140,16 +151,11 @@ export function SignUpPage() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.surface }]}>
-      <KeyboardAvoidingView
+      <KeyboardAwareScrollView
         style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <ResponsiveContainer variant="form">
+        <ResponsiveContainer variant="form">
             <View
               style={
                 isTablet
@@ -181,6 +187,9 @@ export function SignUpPage() {
                     onBlur={onBlur}
                     placeholder="Nhập tên của bạn"
                     autoCapitalize="words"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => emailInputRef.current?.focus()}
                     editable={!isBusy}
                     error={errors.fullName?.message}
                   />
@@ -193,11 +202,15 @@ export function SignUpPage() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <DuoQuizInput
                     label="Email"
+                    inputRef={emailInputRef}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     placeholder="Nhập email"
                     keyboardType="email-address"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
                     editable={!isBusy}
                     error={errors.email?.message}
                   />
@@ -210,11 +223,15 @@ export function SignUpPage() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <DuoQuizInput
                     label="Mật khẩu"
+                    inputRef={passwordInputRef}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     placeholder="Nhập mật khẩu"
                     secureTextEntry
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}
                     editable={!isBusy}
                     error={errors.password?.message}
                   />
@@ -227,11 +244,18 @@ export function SignUpPage() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <DuoQuizInput
                     label="Xác nhận mật khẩu"
+                    inputRef={confirmPasswordInputRef}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     placeholder="Nhập lại mật khẩu"
                     secureTextEntry
+                    returnKeyType="done"
+                    onSubmitEditing={() => {
+                      if (!isBusy) {
+                        void handleRegister();
+                      }
+                    }}
                     editable={!isBusy}
                     error={errors.confirmPassword?.message}
                   />
@@ -282,8 +306,7 @@ export function SignUpPage() {
               </View>
             </View>
           </ResponsiveContainer>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

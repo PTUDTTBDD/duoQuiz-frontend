@@ -4,8 +4,9 @@ import * as SecureStore from "expo-secure-store";
 const ACCESS_TOKEN_KEY = "duoquiz.access_token";
 const REFRESH_TOKEN_KEY = "duoquiz.refresh_token";
 const AUTH_PROVIDER_KEY = "duoquiz.auth_provider";
+const LAST_USER_ID_KEY = "duoquiz.last_user_id";
 const THEME_MODE_KEY = "duoquiz.theme_mode";
-const ONBOARDING_SEEN_KEY = "duoquiz.onboarding_seen";
+const ONBOARDING_SEEN_USER_PREFIX = "duoquiz.onboarding_seen.";
 
 export type AuthProviderType = "email" | "google";
 export type ThemeMode = "light" | "dark" | "system";
@@ -82,11 +83,20 @@ export async function getAuthProvider(): Promise<AuthProviderType | null> {
   return val === "email" || val === "google" ? val : null;
 }
 
+export async function saveLastUserId(userId: string): Promise<void> {
+  await setItem(LAST_USER_ID_KEY, userId);
+}
+
+export async function getLastUserId(): Promise<string | null> {
+  return getItem(LAST_USER_ID_KEY);
+}
+
 export async function clearAuthTokens(): Promise<void> {
   await Promise.all([
     deleteItem(ACCESS_TOKEN_KEY),
     deleteItem(REFRESH_TOKEN_KEY),
     deleteItem(AUTH_PROVIDER_KEY),
+    deleteItem(LAST_USER_ID_KEY),
   ]);
 }
 
@@ -99,10 +109,17 @@ export async function getThemeMode(): Promise<ThemeMode> {
   return val === "light" || val === "dark" || val === "system" ? val : "light";
 }
 
-export async function setOnboardingSeen(seen: boolean): Promise<void> {
-  await setItem(ONBOARDING_SEEN_KEY, seen ? "1" : "0");
+function buildUserOnboardingKey(userId: string): string {
+  const safeId = userId.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
+  return `${ONBOARDING_SEEN_USER_PREFIX}${safeId}`;
 }
 
-export async function getOnboardingSeen(): Promise<boolean> {
-  return (await getItem(ONBOARDING_SEEN_KEY)) === "1";
+export async function setOnboardingSeenForUser(userId: string, seen: boolean): Promise<void> {
+  if (!userId.trim()) return;
+  await setItem(buildUserOnboardingKey(userId), seen ? "1" : "0");
+}
+
+export async function getOnboardingSeenForUser(userId: string): Promise<boolean> {
+  if (!userId.trim()) return false;
+  return (await getItem(buildUserOnboardingKey(userId))) === "1";
 }

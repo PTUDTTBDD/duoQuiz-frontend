@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
@@ -35,8 +35,8 @@ export function SessionExpiredPage() {
       if (result.status === "cancelled") {
         return;
       }
-      await setSession(result.session, "google");
-      router.replace("/(tabs)/home");
+      const { hasSeenOnboarding } = await setSession(result.session, "google");
+      router.replace((hasSeenOnboarding ? "/(tabs)/home" : "/onboarding") as Href);
     } catch (error) {
       if (error instanceof GoogleSignInError || error instanceof ApiClientError) {
         setErrorMessage(error.message);

@@ -1,14 +1,15 @@
-import { useState } from "react";
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Image, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
-import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
+import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { loginWithEmail } from "@/features/auth/api/auth.api";
 import { GoogleSignInError, signInWithGoogle } from "@/features/auth/services/google-signin.service";
@@ -35,6 +36,7 @@ export function SignInPage() {
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const passwordInputRef = useRef<DuoQuizInputRef | null>(null);
 
   const isBusy = isEmailLoading || isGoogleLoading;
 
@@ -55,8 +57,8 @@ export function SignInPage() {
         email: values.email.trim().toLowerCase(),
         password: values.password,
       });
-      await setSession(session, "email");
-      router.replace("/(tabs)/home");
+      const { hasSeenOnboarding } = await setSession(session, "email");
+      router.replace((hasSeenOnboarding ? "/(tabs)/home" : "/onboarding") as Href);
     } catch (error) {
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
@@ -76,8 +78,8 @@ export function SignInPage() {
       if (result.status === "cancelled") {
         return;
       }
-      await setSession(result.session, "google");
-      router.replace("/(tabs)/home");
+      const { hasSeenOnboarding } = await setSession(result.session, "google");
+      router.replace((hasSeenOnboarding ? "/(tabs)/home" : "/onboarding") as Href);
     } catch (error) {
       if (error instanceof GoogleSignInError || error instanceof ApiClientError) {
         setErrorMessage(error.message);
@@ -91,16 +93,11 @@ export function SignInPage() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.surface }]}>
-      <KeyboardAvoidingView
+      <KeyboardAwareScrollView
         style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <ResponsiveContainer variant="form">
+        <ResponsiveContainer variant="form">
             <View
               style={
                 isTablet
@@ -149,6 +146,9 @@ export function SignInPage() {
                     onBlur={onBlur}
                     placeholder="Nhập email đã đăng ký"
                     keyboardType="email-address"
+                    returnKeyType="next"
+                    submitBehavior="submit"
+                    onSubmitEditing={() => passwordInputRef.current?.focus()}
                     editable={!isBusy}
                     error={errors.email?.message}
                   />
@@ -161,11 +161,18 @@ export function SignInPage() {
                 render={({ field: { onChange, onBlur, value } }) => (
                   <DuoQuizInput
                     label="Mật khẩu"
+                    inputRef={passwordInputRef}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     placeholder="Nhập mật khẩu"
                     secureTextEntry
+                    returnKeyType="done"
+                    onSubmitEditing={() => {
+                      if (!isBusy) {
+                        void handleEmailSignIn();
+                      }
+                    }}
                     editable={!isBusy}
                     error={errors.password?.message}
                   />
@@ -225,8 +232,7 @@ export function SignInPage() {
               </View>
             </View>
           </ResponsiveContainer>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

@@ -33,15 +33,14 @@ export default function EntryRoute() {
     );
   }
 
-  if (!hasSeenOnboarding) {
-    return <Redirect href={"/onboarding" as Href} />;
-  }
-
   if (sessionExpired) {
     return <Redirect href={"/(auth)/session-expired" as Href} />;
   }
 
   if (accessToken) {
+    if (!hasSeenOnboarding) {
+      return <Redirect href={"/onboarding" as Href} />;
+    }
     return <Redirect href="/(tabs)/home" />;
   }
 
