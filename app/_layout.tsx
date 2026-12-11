@@ -5,7 +5,13 @@ import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/api/query-client";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { useAutoOtaUpdates } from "@/lib/ota-updates";
 import { ThemeProvider } from "@/theme/ThemeProvider";
+
+function OtaUpdatesWatcher() {
+  useAutoOtaUpdates();
+  return null;
+}
 
 function SessionExpirationGuard() {
   const router = useRouter();
@@ -29,6 +35,7 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <PaperProvider>
+            <OtaUpdatesWatcher />
             <SessionExpirationGuard />
             <Stack screenOptions={{ headerShown: false }} />
           </PaperProvider>

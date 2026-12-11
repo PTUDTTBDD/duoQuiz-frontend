@@ -9,6 +9,7 @@ import {
   KeyRound,
   LogOut,
   Palette,
+  RefreshCw,
   User as UserIcon,
 } from "@/components/ui/Icons/LucideIcons";
 import { ApiClientError } from "@/api/client";
@@ -26,6 +27,11 @@ import {
   scheduleDailyStudyReminder,
   type ReminderPermissionStatus,
 } from "@/features/notifications/notifications.service";
+import {
+  checkAndFetchOtaUpdate,
+  getOtaUpdateInfo,
+  promptReloadForOtaUpdate,
+} from "@/lib/ota-updates";
 import type { ThemeMode } from "@/lib/secure-storage";
 import { useAppTheme, useThemeStore } from "@/theme/ThemeProvider";
 import { styles } from "./ProfilePage.styles";
@@ -73,9 +79,11 @@ export function ProfilePage() {
   const [permissionStatus, setPermissionStatus] = useState<ReminderPermissionStatus>("undetermined");
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutSheetVisible, setLogoutSheetVisible] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const otaInfo = getOtaUpdateInfo();
 
   useEffect(() => {
     setFullNameInput(user?.fullName ?? "");
@@ -188,6 +196,24 @@ export function ProfilePage() {
     }
   };
 
+  const handleCheckOtaUpdate = async () => {
+    setFeedback(null);
+    setIsCheckingUpdate(true);
+    try {
+      const result = await checkAndFetchOtaUpdate();
+      if (result.status === "downloaded") {
+        setFeedback({ tone: "success", text: result.message });
+        promptReloadForOtaUpdate();
+      } else if (result.status === "up-to-date") {
+        setFeedback({ tone: "success", text: result.message });
+      } else {
+        setFeedback({ tone: "error", text: result.message });
+      }
+    } finally {
+      setIsCheckingUpdate(false);
+    }
+  };
+
   const openSection = (next: SettingsSection) => {
     setFeedback(null);
     setSection(next);
@@ -211,6 +237,10 @@ export function ProfilePage() {
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
         Chủ động quản lý trải nghiệm học tập.
       </Text>
+
+      {feedback ? (
+        <InfoCallout tone={feedback.tone} body={feedback.text} style={styles.feedbackBox} />
+      ) : null}
 
       <View style={styles.menuList}>
         <Pressable
@@ -273,6 +303,32 @@ export function ProfilePage() {
             <Text style={[styles.menuTitle, { color: colors.textPrimary }]}>Nhắc ôn tập</Text>
             <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
               {reminderEnabled ? `Đang bật • ${reminderTime} hằng ngày` : "Đang tắt thông báo"}
+            </Text>
+          </View>
+          <ChevronRight size={20} strokeWidth={2} color={colors.textMuted} />
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          disabled={isCheckingUpdate}
+          onPress={() => {
+            void handleCheckOtaUpdate();
+          }}
+          style={({ pressed }) => [
+            styles.menuCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+            pressed ? styles.menuCardPressed : null,
+          ]}
+        >
+          <View style={[styles.menuIconWrap, { backgroundColor: colors.primarySoft }]}>
+            <RefreshCw size={20} strokeWidth={2} color={colors.primaryDark} />
+          </View>
+          <View style={styles.menuBody}>
+            <Text style={[styles.menuTitle, { color: colors.textPrimary }]}>
+              {isCheckingUpdate ? "Đang kiểm tra cập nhật..." : "Kiểm tra cập nhật (OTA)"}
+            </Text>
+            <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
+              v{otaInfo.appVersion} • Runtime {otaInfo.runtimeVersion} • Kênh {otaInfo.channel}
             </Text>
           </View>
           <ChevronRight size={20} strokeWidth={2} color={colors.textMuted} />

@@ -29,6 +29,8 @@ jobs:
       EXPO_PUBLIC_APP_SCHEME: duoquiz
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
       EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+      EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+      EXPO_UPDATES_CHANNEL: main
 
     steps:
       - name: Checkout repository
@@ -47,6 +49,7 @@ jobs:
           if [ "$missing" -ne 0 ]; then
             exit 1
           fi
+          echo "OTA Updates: ĐÃ BẬT cho kênh ${EXPO_UPDATES_CHANNEL} (Project ID: ${EAS_PROJECT_ID:-ed8fb272-e53a-458c-8ed3-0f7e7714bfed})."
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}

@@ -1,0 +1,120 @@
+name: Publish OTA Update (EAS Update)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "src/**"
+      - "assets/**"
+      - "app.config.ts"
+      - "babel.config.js"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "eas.json"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Kênh cập nhật OTA (mặc định: main)"
+        required: true
+        default: "main"
+      message:
+        description: "Ghi chú bản cập nhật (để trống sẽ tự lấy commit message)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ota-update-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish-ota:
+    name: Publish Android OTA Update
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_APP_SCHEME: duoquiz
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+      EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+      EXPO_UPDATES_CHANNEL: ${{ inputs.channel || 'main' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check OTA secrets configuration
+        id: check_secrets
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          missing=""
+          for key in EXPO_TOKEN EXPO_PUBLIC_API_URL EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID; do
+            if [ -z "${!key}" ]; then
+              missing="$missing $key"
+            fi
+          done
+
+          if [ -n "$missing" ]; then
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "::error::Thiếu GitHub Secrets bắt buộc cho OTA Update:${missing}"
+              exit 1
+            else
+              echo "::warning::Bỏ qua OTA Update vì chưa cấu hình đủ GitHub Secrets:${missing}. Hãy thêm EXPO_TOKEN để kích hoạt tự cập nhật OTA."
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Setup Node.js
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies (hoisted for Metro/Babel)
+        if: steps.check_secrets.outputs.ready == 'true'
+        shell: bash
+        run: |
+          printf "\nnode-linker=hoisted\n" >> .npmrc
+          pnpm install --frozen-lockfile
+
+      - name: Run quality checks before publishing OTA
+        if: steps.check_secrets.outputs.ready == 'true'
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm test -- --watchAll=false
+
+      - name: Setup Expo & EAS CLI
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish OTA update to Android channel
+        if: steps.check_secrets.outputs.ready == 'true'
+        shell: bash
+        run: |
+          CHANNEL="${{ inputs.channel || 'main' }}"
+          MSG="${{ inputs.message }}"
+          if [ -z "$MSG" ]; then
+            MSG="$(git log -1 --pretty=%s)"
+          fi
+          echo "=== Đang đẩy bản cập nhật OTA lên kênh '${CHANNEL}' ==="
+          echo "Ghi chú: ${MSG}"
+          eas update --channel "$CHANNEL" --platform android --message "$MSG" --non-interactive
+
