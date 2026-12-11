@@ -1,5 +1,14 @@
 import type { PropsWithChildren } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from "react-native";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { useKeyboardState } from "@/lib/keyboard";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./BottomSheetModal.styles";
@@ -20,6 +29,11 @@ export function BottomSheetModal({
 }: BottomSheetModalProps) {
   const { colors } = useAppTheme();
   const { isTablet, sheetMaxWidth } = useResponsive();
+  const { height: windowHeight } = useWindowDimensions();
+  const keyboard = useKeyboardState();
+
+  const keyboardOffset = keyboard.isVisible ? keyboard.height : 0;
+  const sheetMaxHeight = Math.max(240, windowHeight - keyboardOffset - 72);
 
   return (
     <Modal
@@ -31,16 +45,14 @@ export function BottomSheetModal({
     >
       <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
         <Pressable style={styles.dismissOverlay} onPress={onClose} />
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={styles.keyboardWrap}
-        >
+        <View style={[styles.keyboardWrap, { marginBottom: keyboardOffset }]}>
           <View
             style={[
               styles.sheet,
               isTablet ? styles.sheetTablet : null,
               {
                 maxWidth: sheetMaxWidth,
+                maxHeight: sheetMaxHeight,
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
               },
@@ -57,9 +69,16 @@ export function BottomSheetModal({
                 {subtitle}
               </Text>
             ) : null}
-            {children}
+            <ScrollView
+              bounces={false}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
+              showsVerticalScrollIndicator={false}
+            >
+              {children}
+            </ScrollView>
           </View>
-        </KeyboardAvoidingView>
+        </View>
       </View>
     </Modal>
   );

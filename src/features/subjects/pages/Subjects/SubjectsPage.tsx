@@ -1,5 +1,12 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from "react-native";
+import { useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { BookOpen, Pencil, Plus, Trash2 } from "@/components/ui/Icons/LucideIcons";
@@ -7,7 +14,7 @@ import { ApiClientError } from "@/api/client";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal/BottomSheetModal";
 import { CourseCard } from "@/components/ui/CourseCard/CourseCard";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
-import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
+import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { SearchField } from "@/components/ui/SearchField/SearchField";
@@ -44,6 +51,7 @@ export function SubjectsPage() {
 
   const [actionSubject, setActionSubject] = useState<Subject | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const descriptionInputRef = useRef<DuoQuizInputRef | null>(null);
 
   const filteredSubjects = useMemo(() => {
     const trimmed = query.trim().toLowerCase();
@@ -279,17 +287,27 @@ export function SubjectsPage() {
           placeholder="Ví dụ: Mạng máy tính"
           autoCapitalize="sentences"
           maxLength={120}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => descriptionInputRef.current?.focus()}
           helperText="Có thể tải tài liệu PDF sau khi tạo môn."
           editable={!isSaving}
         />
 
         <DuoQuizInput
           label="Mô tả ngắn (tùy chọn)"
+          inputRef={descriptionInputRef}
           value={descriptionInput}
           onChangeText={setDescriptionInput}
           placeholder="Ví dụ: Slide học kỳ 1"
           autoCapitalize="sentences"
           maxLength={200}
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (!isSaving) {
+              void handleSaveSubject();
+            }
+          }}
           editable={!isSaving}
         />
 

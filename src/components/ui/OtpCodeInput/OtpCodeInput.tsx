@@ -1,5 +1,6 @@
 import { useRef, type ComponentRef } from "react";
 import { TextInput, View } from "react-native";
+import { useKeyboardAwareScroll } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./OtpCodeInput.styles";
@@ -23,6 +24,8 @@ export function OtpCodeInput({
 }: OtpCodeInputProps) {
   const { colors } = useAppTheme();
   const { otpBoxSize } = useResponsive();
+  const keyboardAwareScroll = useKeyboardAwareScroll();
+  const rowRef = useRef<ComponentRef<typeof View> | null>(null);
   const refs = useRef<Array<TextInputRef | null>>([]);
 
   const digits = Array.from({ length }, (_, idx) => value[idx] ?? "");
@@ -64,7 +67,7 @@ export function OtpCodeInput({
   };
 
   return (
-    <View style={styles.row}>
+    <View ref={rowRef} collapsable={false} style={styles.row}>
       {digits.map((digit, index) => (
         <TextInput
           key={index}
@@ -72,6 +75,7 @@ export function OtpCodeInput({
             refs.current[index] = el;
           }}
           value={digit}
+          onFocus={() => keyboardAwareScroll?.notifyInputFocused(rowRef.current)}
           onChangeText={(text) => handleChangeAt(index, text)}
           onKeyPress={(event) => handleKeyPress(index, event.nativeEvent.key)}
           keyboardType="number-pad"

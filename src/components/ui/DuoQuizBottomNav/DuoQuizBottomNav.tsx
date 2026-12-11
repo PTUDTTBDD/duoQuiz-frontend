@@ -1,6 +1,7 @@
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Folder, Home, ListChecks, SlidersHorizontal } from "@/components/ui/Icons/LucideIcons";
+import { useKeyboardState } from "@/lib/keyboard";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./DuoQuizBottomNav.styles";
@@ -28,7 +29,12 @@ export function DuoQuizBottomNav({ state, navigateToTab, insets }: DuoQuizTabBar
   const { colors } = useAppTheme();
   const { bottomNavMaxWidth } = useResponsive();
   const safeInsets = useSafeAreaInsets();
+  const keyboard = useKeyboardState();
   const bottomInset = insets?.bottom ?? safeInsets.bottom;
+
+  if (Platform.OS !== "web" && keyboard.isVisible) {
+    return null;
+  }
 
   return (
     <View

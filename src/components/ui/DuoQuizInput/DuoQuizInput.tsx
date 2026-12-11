@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef, type RefObject } from "react";
 import {
   Pressable,
   Text,
@@ -10,14 +10,22 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Eye, EyeOff } from "@/components/ui/Icons/LucideIcons";
+import { useKeyboardAwareScroll } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./DuoQuizInput.styles";
+
+export type DuoQuizInputRef = ComponentRef<typeof TextInput>;
 
 interface DuoQuizInputProps {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  onFocus?: () => void;
   onBlur?: () => void;
+  inputRef?: RefObject<DuoQuizInputRef | null>;
+  returnKeyType?: TextInputProps["returnKeyType"];
+  onSubmitEditing?: TextInputProps["onSubmitEditing"];
+  submitBehavior?: TextInputProps["submitBehavior"];
   placeholder?: string;
   error?: string;
   helperText?: string;
@@ -36,7 +44,12 @@ export function DuoQuizInput({
   label,
   value,
   onChangeText,
+  onFocus,
   onBlur,
+  inputRef,
+  returnKeyType,
+  onSubmitEditing,
+  submitBehavior,
   placeholder,
   error,
   helperText,
@@ -51,6 +64,8 @@ export function DuoQuizInput({
   testID,
 }: DuoQuizInputProps) {
   const { colors } = useAppTheme();
+  const keyboardAwareScroll = useKeyboardAwareScroll();
+  const wrapperRef = useRef<ComponentRef<typeof View> | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const [hidden, setHidden] = useState(secureTextEntry);
 
@@ -61,7 +76,7 @@ export function DuoQuizInput({
       : colors.border;
 
   return (
-    <View style={[styles.wrapper, containerStyle]}>
+    <View ref={wrapperRef} collapsable={false} style={[styles.wrapper, containerStyle]}>
       <Text style={[styles.label, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.25}>
         {label}
       </Text>
@@ -75,14 +90,22 @@ export function DuoQuizInput({
         ]}
       >
         <TextInput
+          ref={inputRef}
           testID={testID}
           value={value}
           onChangeText={onChangeText}
-          onFocus={() => setIsFocused(true)}
+          onFocus={() => {
+            setIsFocused(true);
+            keyboardAwareScroll?.notifyInputFocused(wrapperRef.current);
+            onFocus?.();
+          }}
           onBlur={() => {
             setIsFocused(false);
             onBlur?.();
           }}
+          returnKeyType={returnKeyType}
+          onSubmitEditing={onSubmitEditing}
+          submitBehavior={submitBehavior}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
           secureTextEntry={secureTextEntry ? hidden : false}

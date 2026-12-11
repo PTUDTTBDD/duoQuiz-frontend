@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
-import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
+import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { OtpCodeInput } from "@/components/ui/OtpCodeInput/OtpCodeInput";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import {
@@ -44,6 +45,7 @@ export function ForgotPasswordPage() {
   const [resetToken, setResetToken] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const confirmPasswordRef = useRef<DuoQuizInputRef | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -168,6 +170,12 @@ export function ForgotPasswordPage() {
             onChangeText={setEmail}
             placeholder="Nhập email của bạn"
             keyboardType="email-address"
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (!isLoading) {
+                void handleSendOtp();
+              }
+            }}
             editable={!isLoading && !isFromSettings}
           />
 
@@ -320,15 +328,25 @@ export function ForgotPasswordPage() {
             onChangeText={setNewPassword}
             placeholder="Ít nhất 8 ký tự"
             secureTextEntry
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => confirmPasswordRef.current?.focus()}
             editable={!isLoading}
           />
 
           <DuoQuizInput
             label="Xác nhận mật khẩu"
+            inputRef={confirmPasswordRef}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             placeholder="Nhập lại mật khẩu mới"
             secureTextEntry
+            returnKeyType="done"
+            onSubmitEditing={() => {
+              if (!isLoading) {
+                void handleResetPassword();
+              }
+            }}
             editable={!isLoading}
           />
 
@@ -374,31 +392,25 @@ export function ForgotPasswordPage() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.surface }]}>
-      <KeyboardAvoidingView
+      <KeyboardAwareScrollView
         style={styles.keyboardView}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        contentContainerStyle={styles.scrollContent}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <ResponsiveContainer variant="form">
-            <View
-              style={
-                isTablet
-                  ? [
-                      styles.cardTablet,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]
-                  : undefined
-              }
-            >
-              {renderStepContent()}
-            </View>
-          </ResponsiveContainer>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        <ResponsiveContainer variant="form">
+          <View
+            style={
+              isTablet
+                ? [
+                    styles.cardTablet,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]
+                : undefined
+            }
+          >
+            {renderStepContent()}
+          </View>
+        </ResponsiveContainer>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

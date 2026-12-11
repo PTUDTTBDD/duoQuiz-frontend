@@ -1,11 +1,12 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
-import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
+import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { useCreateSubjectMutation } from "@/features/subjects/hooks/useSubjects";
 import { useAppTheme } from "@/theme/ThemeProvider";
@@ -19,6 +20,7 @@ export function CreateSubjectPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const descriptionInputRef = useRef<DuoQuizInputRef | null>(null);
 
   const handleSubmit = async () => {
     const trimmed = name.trim();
@@ -46,12 +48,8 @@ export function CreateSubjectPage() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <ResponsiveContainer variant="form">
+      <KeyboardAwareScrollView style={{ flex: 1 }} contentContainerStyle={styles.scrollContent}>
+        <ResponsiveContainer variant="form">
             <View
               style={[
                 styles.card,
@@ -74,17 +72,27 @@ export function CreateSubjectPage() {
                 placeholder="Ví dụ: Công nghệ phần mềm"
                 autoCapitalize="sentences"
                 maxLength={120}
+                returnKeyType="next"
+                submitBehavior="submit"
+                onSubmitEditing={() => descriptionInputRef.current?.focus()}
                 helperText="Có thể tải tài liệu PDF sau khi tạo môn."
                 editable={!createMutation.isPending}
               />
 
               <DuoQuizInput
                 label="Mô tả (tùy chọn)"
+                inputRef={descriptionInputRef}
                 value={description}
                 onChangeText={setDescription}
                 placeholder="Slide bài giảng, ghi chú..."
                 autoCapitalize="sentences"
                 maxLength={200}
+                returnKeyType="done"
+                onSubmitEditing={() => {
+                  if (!createMutation.isPending) {
+                    void handleSubmit();
+                  }
+                }}
                 editable={!createMutation.isPending}
               />
 
@@ -108,8 +116,7 @@ export function CreateSubjectPage() {
               </View>
             </View>
           </ResponsiveContainer>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

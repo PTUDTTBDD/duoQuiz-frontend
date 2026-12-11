@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Linking, Pressable, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
@@ -17,6 +17,7 @@ import { BottomSheetModal } from "@/components/ui/BottomSheetModal/BottomSheetMo
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { logoutSession, updateCurrentUser } from "@/features/auth/api/auth.api";
 import { signOutGoogleSafely } from "@/features/auth/services/google-signin.service";
@@ -384,6 +385,12 @@ export function ProfilePage() {
           onChangeText={setFullNameInput}
           placeholder="Nhập tên của bạn"
           autoCapitalize="words"
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (!isSaving) {
+              void handleSaveProfile();
+            }
+          }}
           editable={!isSaving}
         />
 
@@ -603,6 +610,12 @@ export function ProfilePage() {
           value={reminderTime}
           onChangeText={setReminderTime}
           placeholder="20:00"
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (!isSaving) {
+              void handleSaveReminder();
+            }
+          }}
           editable={reminderEnabled && !isSaving}
         />
 
@@ -620,14 +633,17 @@ export function ProfilePage() {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <KeyboardAwareScrollView
+        contentContainerStyle={styles.scrollContent}
+        extraScrollBuffer={110}
+      >
         <ResponsiveContainer variant="form">
           {section === "menu" ? renderMenu() : null}
           {section === "account" ? renderAccountSection() : null}
           {section === "theme" ? renderThemeSection() : null}
           {section === "reminder" ? renderReminderSection() : null}
         </ResponsiveContainer>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       <BottomSheetModal
         visible={logoutSheetVisible}
