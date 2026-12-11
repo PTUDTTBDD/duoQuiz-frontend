@@ -132,6 +132,9 @@ jobs:
           fi
           echo "Keystore & alias hợp lệ."
           node scripts/configure-android-signing.mjs
+          node scripts/configure-android-release-optimization.mjs
+          echo "=== Cấu hình tối ưu trong android/gradle.properties ==="
+          grep -E "^(reactNativeArchitectures|android\.enableMinifyInReleaseBuilds|android\.enableShrinkResourcesInReleaseBuilds|expo\.useLegacyPackaging)=" android/gradle.properties
 
       - name: Build Signed Release APK
         working-directory: android
