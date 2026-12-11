@@ -85,10 +85,11 @@ jobs:
       - name: Setup Gradle caching
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install dependencies
-        env:
-          npm_config_node_linker: hoisted
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies (hoisted for Expo/Gradle)
+        shell: bash
+        run: |
+          echo "node-linker=hoisted" >> .npmrc
+          pnpm install --frozen-lockfile
 
       - name: Run quality checks before build
         run: |
