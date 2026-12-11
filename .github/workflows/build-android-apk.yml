@@ -1,0 +1,155 @@
+name: Build & Sign Android APK
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Tên phiên bản hiển thị cho file APK (VD: 1.0.0)"
+        required: true
+        default: "1.0.0"
+      publish_release:
+        description: "Tự động tạo GitHub Release đính kèm file APK"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build Signed Release APK (Android 13+)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
+      EXPO_PUBLIC_APP_SCHEME: duoquiz
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID }}
+      EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: ${{ secrets.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate required GitHub Secrets
+        shell: bash
+        run: |
+          missing=0
+          for key in EXPO_PUBLIC_API_URL EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!key}" ]; then
+              echo "::error::Thiếu GitHub Secret bắt buộc: $key"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+
+      - name: Determine release version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/v}"
+          else
+            VERSION="${{ inputs.version_name || '1.0.0' }}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=DuoQuiz-v${VERSION}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Setup Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run quality checks before build
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm test -- --watchAll=false
+
+      - name: Expo Prebuild (Android native project)
+        run: npx expo prebuild --platform android --clean --non-interactive
+
+      - name: Decode release keystore & configure Gradle signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/duoquiz-release.keystore
+          node scripts/configure-android-signing.mjs
+
+      - name: Build Signed Release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_FILE: duoquiz-release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK signature & print SHA-1 for Google OAuth check
+        shell: bash
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$APK_SRC" ]; then
+            echo "::error::Không tìm thấy file APK đầu ra tại $APK_SRC"
+            exit 1
+          fi
+          mkdir -p release-output
+          cp "$APK_SRC" "release-output/${{ steps.meta.outputs.apk_name }}"
+          ls -lh "release-output/${{ steps.meta.outputs.apk_name }}"
+          echo "=== Thông tin chứng chỉ ký APK (đối chiếu SHA-1 với Google Cloud Console) ==="
+          keytool -printcert -jarfile "release-output/${{ steps.meta.outputs.apk_name }}" | grep -E "Owner:|SHA1:|SHA256:"
+
+      - name: Cleanup keystore from runner
+        if: always()
+        shell: bash
+        run: rm -f android/app/duoquiz-release.keystore
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.meta.outputs.apk_name }}
+          path: release-output/${{ steps.meta.outputs.apk_name }}
+          retention-days: 30
+
+      - name: Publish GitHub Release with APK
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: DuoQuiz v${{ steps.meta.outputs.version }} (Android APK)
+          body: |
+            Bản phát hành Android APK tự động build & ký bằng GitHub Actions (tương thích Android 13 / API 33+).
+            - Tải tệp `${{ steps.meta.outputs.apk_name }}` bên dưới để cài trực tiếp lên điện thoại Android.
+          files: release-output/${{ steps.meta.outputs.apk_name }}
+
