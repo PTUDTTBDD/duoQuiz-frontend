@@ -1,4 +1,11 @@
-import { clampQuizQuestionCount, MAX_PDF_SIZE_BYTES, validatePdfFile } from "@/lib/file-validation";
+import {
+  clampQuizQuestionCount,
+  formatFileSize,
+  formatSkipReason,
+  hasPdfMagicHeader,
+  MAX_PDF_SIZE_BYTES,
+  validatePdfFile,
+} from "@/lib/file-validation";
 import { parseReminderTime } from "@/features/notifications/notifications.service";
 
 describe("file-validation & F14 rules", () => {
@@ -39,6 +46,18 @@ describe("file-validation & F14 rules", () => {
   it("parses reminder time and falls back to 20:00", () => {
     expect(parseReminderTime("21:30")).toEqual({ hour: 21, minute: 30 });
     expect(parseReminderTime("invalid")).toEqual({ hour: 20, minute: 0 });
+  });
+
+  it("rejects empty 0-byte PDF and validates %PDF- magic header", () => {
+    expect(validatePdfFile({ name: "empty.pdf", mimeType: "application/pdf", size: 0 }).valid).toBe(
+      false
+    );
+    expect(hasPdfMagicHeader(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]))).toBe(true);
+    expect(hasPdfMagicHeader(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14]))).toBe(false);
+    expect(formatFileSize(1536)).toBe("1.5 KB");
+    expect(formatFileSize(2 * 1024 * 1024)).toBe("2.00 MB");
+    expect(formatSkipReason("LOW_TEXT_CONTENT")).toContain("ít nội dung chữ");
+    expect(formatSkipReason("DIAGRAM_ONLY")).toContain("sơ đồ");
   });
 });
 

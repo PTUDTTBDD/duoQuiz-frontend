@@ -1,16 +1,409 @@
-import { View } from "react-native";
-import { ScreenPlaceholder } from "@/components/ui/ScreenPlaceholder/ScreenPlaceholder";
+import { useEffect } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter, type Href } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiClientError } from "@/api/client";
+import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Sparkles,
+} from "@/components/ui/Icons/LucideIcons";
+import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
+import { isDocumentInProgress } from "@/features/documents/api/documents.api";
+import {
+  documentKeys,
+  useDocumentStatusQuery,
+  useRetryProcessDocumentMutation,
+} from "@/features/documents/hooks/useDocuments";
+import { formatFileSize, formatSkipReason } from "@/lib/file-validation";
+import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./DocumentStatusPage.styles";
 
-export function DocumentStatusPage({ documentId }: { documentId: string }) {
-  return (
-    <View style={styles.wrapper}>
-      <ScreenPlaceholder
-        title="Tiến độ xử lý PDF"
-        description="Theo dõi trạng thái xử lý bất đồng bộ và danh sách trang bị bỏ qua (skippedPages)."
-        meta={`documentId: ${documentId}`}
-      />
-    </View>
-  );
+const PIPELINE_STEPS = [
+  { key: "UPLOADED", label: "Đã tải tệp PDF lên kho lưu trữ bảo mật" },
+  { key: "QUEUED", label: "Đã đưa vào hàng đợi xử lý nền" },
+  { key: "PARSING", label: "Docling đang tách trang, OCR & tạo ảnh WebP" },
+  { key: "READY", label: "Hoàn tất, sẵn sàng tạo câu hỏi bám nguồn" },
+] as const;
+
+function getStepRank(status: string): number {
+  switch (status) {
+    case "UPLOADED":
+      return 0;
+    case "QUEUED":
+      return 1;
+    case "PARSING":
+      return 2;
+    case "READY":
+      return 3;
+    default:
+      return 2;
+  }
 }
 
+export function DocumentStatusPage({ documentId }: { documentId: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { colors } = useAppTheme();
+
+  const statusQuery = useDocumentStatusQuery(documentId);
+  const doc = statusQuery.data?.document;
+  const progress = statusQuery.data?.progress ?? 0;
+
+  const retryMutation = useRetryProcessDocumentMutation(doc?.subjectId);
+
+  useEffect(() => {
+    if (!doc) return;
+    if (doc.status === "READY" || doc.status === "FAILED_PARSING") {
+      void queryClient.invalidateQueries({ queryKey: documentKeys.bySubject(doc.subjectId) });
+      void queryClient.invalidateQueries({ queryKey: documentKeys.detail(doc.id) });
+    }
+  }, [doc, queryClient]);
+
+  const handleRetry = async () => {
+    if (!doc) return;
+    try {
+      await retryMutation.mutateAsync(doc.id);
+    } catch {
+      // Lỗi hiển thị qua retryMutation.error
+    }
+  };
+
+  if (statusQuery.isLoading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+        <View style={styles.centerLoader}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            Đang tải trạng thái xử lý tài liệu...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (statusQuery.error || !doc) {
+    const errMsg =
+      statusQuery.error instanceof ApiClientError
+        ? statusQuery.error.message
+        : "Không thể tải trạng thái tài liệu.";
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ResponsiveContainer variant="form">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.back()}
+              style={styles.backButton}
+            >
+              <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
+              <Text style={[styles.backLabel, { color: colors.primaryDark }]}>Quay lại</Text>
+            </Pressable>
+            <InfoCallout tone="error" title="Không tải được trạng thái" body={errMsg} style={styles.callout} />
+            <DuoQuizButton
+              label="Thử tải lại"
+              variant="primary"
+              onPress={() => {
+                void statusQuery.refetch();
+              }}
+            />
+          </ResponsiveContainer>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const inProgress = isDocumentInProgress(doc.status);
+  const isReady = doc.status === "READY";
+  const isFailed = doc.status === "FAILED_PARSING";
+  const totalPages = doc.pageCount ?? 0;
+  const skippedPages = Array.isArray(doc.skippedPages) ? doc.skippedPages : [];
+  const usablePages = Math.max(0, totalPages - skippedPages.length);
+  const currentRank = getStepRank(doc.status);
+
+  return (
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer variant="form">
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.replace(`/subjects/${doc.subjectId}` as Href)}
+            style={styles.backButton}
+          >
+            <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
+            <Text style={[styles.backLabel, { color: colors.primaryDark }]}>Về môn học</Text>
+          </Pressable>
+
+          <Text style={[styles.overline, { color: colors.primaryDark }]}>XỬ LÝ TÀI LIỆU PDF</Text>
+          <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
+            {doc.originalFilename}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
+            {formatFileSize(doc.sizeBytes)} •{" "}
+            {isReady
+              ? "Tài liệu đã sẵn sàng."
+              : isFailed
+                ? "Xử lý gặp sự cố."
+                : "Đang tự động cập nhật tiến độ mỗi 2,5 giây..."}
+          </Text>
+
+          <View
+            style={[
+              styles.card,
+              {
+                backgroundColor: colors.surface,
+                borderColor: isFailed ? colors.error : isReady ? colors.success : colors.border,
+              },
+            ]}
+          >
+            <View style={styles.progressHeader}>
+              <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
+                {isReady
+                  ? "Xử lý hoàn tất"
+                  : isFailed
+                    ? "Xử lý thất bại"
+                    : "Tiến độ phân tích"}
+              </Text>
+              <Text
+                style={[
+                  styles.progressPercent,
+                  { color: isFailed ? colors.error : isReady ? colors.success : colors.primaryDark },
+                ]}
+              >
+                {progress}%
+              </Text>
+            </View>
+
+            <View style={[styles.progressTrack, { backgroundColor: colors.primarySoft }]}>
+              <View
+                style={[
+                  styles.progressFill,
+                  {
+                    width: `${Math.max(6, Math.min(100, progress))}%`,
+                    backgroundColor: isFailed
+                      ? colors.error
+                      : isReady
+                        ? colors.success
+                        : colors.primary,
+                  },
+                ]}
+              />
+            </View>
+
+            <View style={styles.stepsList}>
+              {PIPELINE_STEPS.map((step, index) => {
+                const completed = isReady || index < currentRank;
+                const active = inProgress && index === currentRank;
+                const dotColor = completed
+                  ? colors.success
+                  : active
+                    ? colors.primary
+                    : colors.border;
+
+                return (
+                  <View key={step.key} style={styles.stepRow}>
+                    {completed ? (
+                      <CheckCircle2 size={16} strokeWidth={2.2} color={colors.success} />
+                    ) : active ? (
+                      <ActivityIndicator size="small" color={colors.primary} />
+                    ) : (
+                      <View style={[styles.stepDot, { backgroundColor: dotColor }]} />
+                    )}
+                    <Text
+                      style={[
+                        styles.stepText,
+                        {
+                          color:
+                            completed || active ? colors.textPrimary : colors.textMuted,
+                          fontWeight: active ? "700" : "500",
+                        },
+                      ]}
+                    >
+                      {step.label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+
+          {isReady ? (
+            <>
+              <View style={[styles.metricsRow, styles.callout]}>
+                <View
+                  style={[
+                    styles.metricBox,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.metricValue, { color: colors.textPrimary }]}>
+                    {totalPages}
+                  </Text>
+                  <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
+                    Tổng trang
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.metricBox,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.metricValue, { color: colors.success }]}>
+                    {usablePages}
+                  </Text>
+                  <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
+                    Trang khả dụng
+                  </Text>
+                </View>
+                <View
+                  style={[
+                    styles.metricBox,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.metricValue, { color: colors.warning }]}>
+                    {skippedPages.length}
+                  </Text>
+                  <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
+                    Trang bỏ qua
+                  </Text>
+                </View>
+              </View>
+
+              {usablePages === 0 ? (
+                <InfoCallout
+                  tone="error"
+                  title="Không đủ nội dung chữ để tạo câu hỏi"
+                  body="Toàn bộ các trang trong tệp PDF này có quá ít văn bản hoặc chỉ gồm sơ đồ/hình ảnh mờ. Bạn hãy thử tải bản PDF có lớp chữ rõ hơn."
+                  style={styles.callout}
+                />
+              ) : null}
+
+              {skippedPages.length > 0 ? (
+                <View
+                  style={[
+                    styles.card,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <View style={styles.progressHeader}>
+                    <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
+                      Các trang đã bỏ qua ({skippedPages.length})
+                    </Text>
+                    <AlertTriangle size={18} strokeWidth={2} color={colors.warning} />
+                  </View>
+                  <Text style={[styles.subtitle, { color: colors.textSecondary, marginBottom: 0 }]}>
+                    Những trang dưới đây được bỏ qua khi sinh quiz để tránh tạo câu hỏi suy diễn
+                    không có căn cứ:
+                  </Text>
+                  {skippedPages.map((item) => (
+                    <View
+                      key={`${item.page_number}-${item.reason}`}
+                      style={[styles.skippedRow, { borderTopColor: colors.border }]}
+                    >
+                      <View
+                        style={[
+                          styles.skippedPageBadge,
+                          { backgroundColor: colors.warningSoft },
+                        ]}
+                      >
+                        <Text style={[styles.skippedPageText, { color: colors.warning }]}>
+                          Trang {item.page_number}
+                        </Text>
+                      </View>
+                      <Text style={[styles.skippedReason, { color: colors.textSecondary }]}>
+                        {formatSkipReason(item.reason)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              <View style={styles.actions}>
+                {usablePages > 0 ? (
+                  <DuoQuizButton
+                    label="Tạo bộ quiz ngay"
+                    variant="primary"
+                    leftIcon={<Sparkles size={18} strokeWidth={2} color={colors.onPrimary} />}
+                    onPress={() =>
+                      router.replace({
+                        pathname: "/quizzes/configure",
+                        params: { subjectId: doc.subjectId, documentId: doc.id },
+                      } as Href)
+                    }
+                  />
+                ) : (
+                  <DuoQuizButton
+                    label="Tải tệp PDF khác"
+                    variant="primary"
+                    onPress={() =>
+                      router.replace({
+                        pathname: "/upload",
+                        params: { subjectId: doc.subjectId },
+                      } as Href)
+                    }
+                  />
+                )}
+                <DuoQuizButton
+                  label="Xem chi tiết & ảnh trang đã tách"
+                  variant="secondary"
+                  onPress={() => router.replace(`/documents/${doc.id}` as Href)}
+                />
+              </View>
+            </>
+          ) : null}
+
+          {isFailed ? (
+            <>
+              <InfoCallout
+                tone="error"
+                title="Không thể hoàn tất phân tích PDF"
+                body={
+                  doc.error?.message ||
+                  "Đã xảy ra lỗi khi đọc hoặc OCR tệp PDF. Bạn có thể bấm Thử xử lý lại hoặc tải lên một tệp PDF khác."
+                }
+                style={styles.callout}
+              />
+              {retryMutation.error ? (
+                <InfoCallout
+                  tone="error"
+                  body={
+                    retryMutation.error instanceof ApiClientError
+                      ? retryMutation.error.message
+                      : "Không thể gửi yêu cầu xử lý lại."
+                  }
+                  style={styles.callout}
+                />
+              ) : null}
+              <View style={styles.actions}>
+                <DuoQuizButton
+                  label="Thử xử lý lại"
+                  variant="primary"
+                  loading={retryMutation.isPending}
+                  onPress={() => {
+                    void handleRetry();
+                  }}
+                />
+                <DuoQuizButton
+                  label="Tải tệp PDF khác"
+                  variant="secondary"
+                  onPress={() =>
+                    router.replace({
+                      pathname: "/upload",
+                      params: { subjectId: doc.subjectId },
+                    } as Href)
+                  }
+                />
+              </View>
+            </>
+          ) : null}
+        </ResponsiveContainer>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
