@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
@@ -16,6 +16,7 @@ import {
 } from "@/features/auth/api/auth.api";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { useAppTheme } from "@/theme/ThemeProvider";
+import { safeGoBack } from "@/lib/navigation";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./ForgotPasswordPage.styles";
 
@@ -192,7 +193,12 @@ export function ForgotPasswordPage() {
               label={isFromSettings ? "Quay lại cài đặt" : "Quay lại đăng nhập"}
               variant="ghost"
               disabled={isLoading}
-              onPress={() => router.back()}
+              onPress={() =>
+                safeGoBack(
+                  router,
+                  (isFromSettings ? "/(tabs)/settings" : "/(auth)/sign-in") as Href
+                )
+              }
             />
           </View>
         </>

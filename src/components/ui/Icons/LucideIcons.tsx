@@ -298,3 +298,50 @@ export function RefreshCw(props: LucideIconProps) {
   );
 }
 
+export function Upload(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <Polyline points="17 8 12 3 7 8" />
+      <Line x1="12" x2="12" y1="3" y2="15" />
+    </IconBase>
+  );
+}
+
+export function AlertTriangle(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <Path d="M12 9v4" />
+      <Path d="M12 17h.01" />
+    </IconBase>
+  );
+}
+
+export function Clock(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="12" cy="12" r="10" />
+      <Polyline points="12 6 12 12 16 14" />
+    </IconBase>
+  );
+}
+
+export function ChevronLeft(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m15 18-6-6 6-6" />
+    </IconBase>
+  );
+}
+
+export function FileCheck2(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4" />
+      <Path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <Path d="m3 15 2 2 4-4" />
+    </IconBase>
+  );
+}
+

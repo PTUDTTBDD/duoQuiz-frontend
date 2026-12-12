@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import { DuoQuizInput, type DuoQuizInputRef } from "@/components/ui/DuoQuizInput/DuoQuizInput";
@@ -9,6 +9,7 @@ import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { useCreateSubjectMutation } from "@/features/subjects/hooks/useSubjects";
+import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./CreateSubjectPage.styles";
 
@@ -36,7 +37,7 @@ export function CreateSubjectPage() {
         description: description.trim() || null,
         color: "#675ED0",
       });
-      router.back();
+      safeGoBack(router, "/(tabs)/subjects" as Href);
     } catch (err) {
       if (err instanceof ApiClientError) {
         setErrorMessage(err.message);
@@ -101,7 +102,7 @@ export function CreateSubjectPage() {
                   label="Hủy"
                   variant="secondary"
                   disabled={createMutation.isPending}
-                  onPress={() => router.back()}
+                  onPress={() => safeGoBack(router, "/(tabs)/subjects" as Href)}
                   style={styles.btnFlex}
                 />
                 <DuoQuizButton
