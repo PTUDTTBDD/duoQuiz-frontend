@@ -1,47 +1,57 @@
-import { useEffect } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { ActivityIndicator, Animated, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import {
-  AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Sparkles,
+  Trash2,
 } from "@/components/ui/Icons/LucideIcons";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
-import { isDocumentInProgress } from "@/features/documents/api/documents.api";
+import {
+  isDocumentDraftUpload,
+  isDocumentInProgress,
+} from "@/features/documents/api/documents.api";
 import {
   documentKeys,
+  useDeleteDocumentMutation,
   useDocumentStatusQuery,
   useRetryProcessDocumentMutation,
 } from "@/features/documents/hooks/useDocuments";
 import { formatFileSize, formatSkipReason } from "@/lib/file-validation";
+import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./DocumentStatusPage.styles";
 
 const PIPELINE_STEPS = [
-  { key: "UPLOADED", label: "Đã tải tệp PDF lên kho lưu trữ bảo mật" },
-  { key: "QUEUED", label: "Đã đưa vào hàng đợi xử lý nền" },
-  { key: "PARSING", label: "Docling đang tách trang, OCR & tạo ảnh WebP" },
+  { key: "RENDERING", label: "Tách ảnh trang WebP độ nét cao" },
+  { key: "PARSING", label: "Phân tích Markdown, OCR, bảng biểu & cắt hình vẽ" },
+  { key: "UPLOADING", label: "Lưu ảnh trang & hình minh họa lên kho lưu trữ" },
   { key: "READY", label: "Hoàn tất, sẵn sàng tạo câu hỏi bám nguồn" },
 ] as const;
 
-function getStepRank(status: string): number {
-  switch (status) {
-    case "UPLOADED":
+function getStepRank(status: string, stage?: string): number {
+  if (status === "READY") return 4;
+  if (status === "QUEUED") return 0;
+  switch (stage) {
+    case "DOWNLOADING":
+    case "PREPARING":
+    case "RENDERING_PAGES":
       return 0;
-    case "QUEUED":
+    case "PARSING_CONTENT":
       return 1;
-    case "PARSING":
+    case "UPLOADING_ASSETS":
+    case "SAVING_RESULT":
       return 2;
     case "READY":
-      return 3;
+      return 4;
     default:
-      return 2;
+      return status === "PARSING" ? 1 : 0;
   }
 }
 
@@ -52,9 +62,23 @@ export function DocumentStatusPage({ documentId }: { documentId: string }) {
 
   const statusQuery = useDocumentStatusQuery(documentId);
   const doc = statusQuery.data?.document;
-  const progress = statusQuery.data?.progress ?? 0;
+  const rawProgress = statusQuery.data?.progress ?? 0;
+  const stage = statusQuery.data?.stage;
+  const stageLabel = statusQuery.data?.stageLabel;
+  const processedPages = statusQuery.data?.processedPages ?? 0;
+  const liveTotalPages = statusQuery.data?.totalPages ?? 0;
 
+  const animatedProgress = useRef(new Animated.Value(rawProgress)).current;
   const retryMutation = useRetryProcessDocumentMutation(doc?.subjectId);
+  const deleteMutation = useDeleteDocumentMutation(doc?.subjectId);
+
+  useEffect(() => {
+    Animated.timing(animatedProgress, {
+      toValue: Math.max(0, Math.min(100, rawProgress)),
+      duration: 380,
+      useNativeDriver: false,
+    }).start();
+  }, [animatedProgress, rawProgress]);
 
   useEffect(() => {
     if (!doc) return;
@@ -70,6 +94,16 @@ export function DocumentStatusPage({ documentId }: { documentId: string }) {
       await retryMutation.mutateAsync(doc.id);
     } catch {
       // Lỗi hiển thị qua retryMutation.error
+    }
+  };
+
+  const handleDeleteDraft = async () => {
+    if (!doc) return;
+    try {
+      await deleteMutation.mutateAsync(doc.id);
+      router.replace(`/subjects/${doc.subjectId}` as Href);
+    } catch {
+      // Lỗi hiển thị qua deleteMutation.error
     }
   };
 
@@ -97,7 +131,7 @@ export function DocumentStatusPage({ documentId }: { documentId: string }) {
           <ResponsiveContainer variant="form">
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.back()}
+              onPress={() => safeGoBack(router, "/(tabs)/subjects" as Href)}
               style={styles.backButton}
             >
               <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
@@ -118,12 +152,19 @@ export function DocumentStatusPage({ documentId }: { documentId: string }) {
   }
 
   const inProgress = isDocumentInProgress(doc.status);
+  const isDraft = isDocumentDraftUpload(doc.status);
   const isReady = doc.status === "READY";
   const isFailed = doc.status === "FAILED_PARSING";
-  const totalPages = doc.pageCount ?? 0;
+  const totalPages = doc.pageCount ?? liveTotalPages;
   const skippedPages = Array.isArray(doc.skippedPages) ? doc.skippedPages : [];
   const usablePages = Math.max(0, totalPages - skippedPages.length);
-  const currentRank = getStepRank(doc.status);
+  const currentRank = getStepRank(doc.status, stage);
+
+  const animatedWidth = animatedProgress.interpolate({
+    inputRange: [0, 100],
+    outputRange: ["0%", "100%"],
+    extrapolate: "clamp",
+  });
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
@@ -142,144 +183,183 @@ export function DocumentStatusPage({ documentId }: { documentId: string }) {
           <Text style={[styles.title, { color: colors.textPrimary }]} numberOfLines={2}>
             {doc.originalFilename}
           </Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {formatFileSize(doc.sizeBytes)} •{" "}
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
+            {formatFileSize(doc.sizeBytes)} ·{" "}
             {isReady
               ? "Tài liệu đã sẵn sàng."
               : isFailed
                 ? "Xử lý gặp sự cố."
-                : "Đang tự động cập nhật tiến độ mỗi 2,5 giây..."}
+                : isDraft
+                  ? "Tải lên bị gián đoạn trước khi hoàn tất."
+                  : liveTotalPages > 0
+                    ? `Đang xử lý (${processedPages}/${liveTotalPages} trang)...`
+                    : "Đang tự động cập nhật tiến độ thực..."}
           </Text>
 
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.surface,
-                borderColor: isFailed ? colors.error : isReady ? colors.success : colors.border,
-              },
-            ]}
-          >
-            <View style={styles.progressHeader}>
-              <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
-                {isReady
-                  ? "Xử lý hoàn tất"
-                  : isFailed
-                    ? "Xử lý thất bại"
-                    : "Tiến độ phân tích"}
-              </Text>
-              <Text
-                style={[
-                  styles.progressPercent,
-                  { color: isFailed ? colors.error : isReady ? colors.success : colors.primaryDark },
-                ]}
-              >
-                {progress}%
-              </Text>
-            </View>
-
-            <View style={[styles.progressTrack, { backgroundColor: colors.primarySoft }]}>
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${Math.max(6, Math.min(100, progress))}%`,
-                    backgroundColor: isFailed
-                      ? colors.error
-                      : isReady
-                        ? colors.success
-                        : colors.primary,
-                  },
-                ]}
+          {isDraft ? (
+            <>
+              <InfoCallout
+                tone="error"
+                title="Chưa hoàn tất tải tệp lên kho lưu trữ"
+                body="Quá trình tải tệp PDF trước đó đã bị gián đoạn nên tài liệu chưa được đưa vào hàng đợi xử lý. Bạn hãy xóa bản ghi này và tải lại tệp."
+                style={styles.callout}
               />
-            </View>
+              {deleteMutation.error ? (
+                <InfoCallout
+                  tone="error"
+                  body={
+                    deleteMutation.error instanceof ApiClientError
+                      ? deleteMutation.error.message
+                      : "Không thể xóa bản ghi này."
+                  }
+                  style={styles.callout}
+                />
+              ) : null}
+              <View style={styles.actions}>
+                <DuoQuizButton
+                  label="Xóa bản ghi chưa hoàn tất"
+                  variant="danger"
+                  loading={deleteMutation.isPending}
+                  leftIcon={<Trash2 size={18} strokeWidth={2} color={colors.onPrimary} />}
+                  onPress={() => {
+                    void handleDeleteDraft();
+                  }}
+                />
+                <DuoQuizButton
+                  label="Tải lại tệp PDF"
+                  variant="secondary"
+                  onPress={() =>
+                    router.replace({
+                      pathname: "/upload",
+                      params: { subjectId: doc.subjectId },
+                    } as Href)
+                  }
+                />
+              </View>
+            </>
+          ) : (
+            <View
+              style={[
+                styles.card,
+                {
+                  backgroundColor: colors.surface,
+                  borderColor: isFailed ? colors.error : colors.border,
+                },
+              ]}
+            >
+              <View style={styles.progressHeader}>
+                <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
+                  {isReady
+                    ? "Xử lý hoàn tất"
+                    : isFailed
+                      ? "Xử lý thất bại"
+                      : "Tiến độ phân tích"}
+                </Text>
+                <Text
+                  style={[
+                    styles.progressPercent,
+                    { color: isFailed ? colors.error : colors.primaryDark },
+                  ]}
+                >
+                  {rawProgress}%
+                </Text>
+              </View>
 
-            <View style={styles.stepsList}>
-              {PIPELINE_STEPS.map((step, index) => {
-                const completed = isReady || index < currentRank;
-                const active = inProgress && index === currentRank;
-                const dotColor = completed
-                  ? colors.success
-                  : active
-                    ? colors.primary
-                    : colors.border;
+              <View style={[styles.progressTrack, { backgroundColor: colors.primarySoft }]}>
+                <Animated.View
+                  style={[
+                    styles.progressFill,
+                    {
+                      width: animatedWidth,
+                      backgroundColor: isFailed ? colors.error : colors.primary,
+                    },
+                  ]}
+                />
+              </View>
 
-                return (
-                  <View key={step.key} style={styles.stepRow}>
-                    {completed ? (
-                      <CheckCircle2 size={16} strokeWidth={2.2} color={colors.success} />
-                    ) : active ? (
-                      <ActivityIndicator size="small" color={colors.primary} />
-                    ) : (
-                      <View style={[styles.stepDot, { backgroundColor: dotColor }]} />
-                    )}
-                    <Text
-                      style={[
-                        styles.stepText,
-                        {
-                          color:
-                            completed || active ? colors.textPrimary : colors.textMuted,
-                          fontWeight: active ? "700" : "500",
-                        },
-                      ]}
-                    >
-                      {step.label}
-                    </Text>
-                  </View>
-                );
-              })}
+              {inProgress && stageLabel ? (
+                <Text style={[styles.liveStageText, { color: colors.textSecondary }]}>
+                  {stageLabel}
+                </Text>
+              ) : null}
+
+              <View style={styles.stepsList}>
+                {PIPELINE_STEPS.map((step, index) => {
+                  const completed = isReady || index < currentRank;
+                  const active = inProgress && index === currentRank;
+                  const dotColor = completed
+                    ? colors.primaryDark
+                    : active
+                      ? colors.primary
+                      : colors.border;
+
+                  return (
+                    <View key={step.key} style={styles.stepRow}>
+                      {completed ? (
+                        <CheckCircle2 size={16} strokeWidth={2.2} color={colors.primaryDark} />
+                      ) : active ? (
+                        <ActivityIndicator size="small" color={colors.primary} />
+                      ) : (
+                        <View style={[styles.stepDot, { backgroundColor: dotColor }]} />
+                      )}
+                      <Text
+                        style={[
+                          styles.stepText,
+                          {
+                            color:
+                              completed || active ? colors.textPrimary : colors.textMuted,
+                            fontWeight: active ? "600" : "400",
+                          },
+                        ]}
+                      >
+                        {step.label}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
             </View>
-          </View>
+          )}
 
           {isReady ? (
             <>
-              <View style={[styles.metricsRow, styles.callout]}>
-                <View
-                  style={[
-                    styles.metricBox,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
+              <View
+                style={[
+                  styles.metricsStrip,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                <View style={styles.metricItem}>
                   <Text style={[styles.metricValue, { color: colors.textPrimary }]}>
                     {totalPages}
                   </Text>
-                  <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                    Tổng trang
-                  </Text>
+                  <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Tổng trang</Text>
                 </View>
-                <View
-                  style={[
-                    styles.metricBox,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.metricValue, { color: colors.success }]}>
+
+                <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+
+                <View style={styles.metricItem}>
+                  <Text style={[styles.metricValue, { color: colors.primaryDark }]}>
                     {usablePages}
                   </Text>
-                  <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                    Trang khả dụng
-                  </Text>
+                  <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Khả dụng</Text>
                 </View>
-                <View
-                  style={[
-                    styles.metricBox,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}
-                >
-                  <Text style={[styles.metricValue, { color: colors.warning }]}>
+
+                <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+
+                <View style={styles.metricItem}>
+                  <Text style={[styles.metricValue, { color: colors.textSecondary }]}>
                     {skippedPages.length}
                   </Text>
-                  <Text style={[styles.metricLabel, { color: colors.textSecondary }]}>
-                    Trang bỏ qua
-                  </Text>
+                  <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Bỏ qua</Text>
                 </View>
               </View>
 
               {usablePages === 0 ? (
                 <InfoCallout
                   tone="error"
-                  title="Không đủ nội dung chữ để tạo câu hỏi"
-                  body="Toàn bộ các trang trong tệp PDF này có quá ít văn bản hoặc chỉ gồm sơ đồ/hình ảnh mờ. Bạn hãy thử tải bản PDF có lớp chữ rõ hơn."
+                  title="Không đủ nội dung để tạo câu hỏi"
+                  body="Toàn bộ các trang trong tệp PDF này đều trống hoặc thuộc mục lục/lời kết. Bạn hãy thử tải tệp tài liệu có nội dung học tập."
                   style={styles.callout}
                 />
               ) : null}
@@ -291,32 +371,21 @@ export function DocumentStatusPage({ documentId }: { documentId: string }) {
                     { backgroundColor: colors.surface, borderColor: colors.border },
                   ]}
                 >
-                  <View style={styles.progressHeader}>
-                    <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
-                      Các trang đã bỏ qua ({skippedPages.length})
-                    </Text>
-                    <AlertTriangle size={18} strokeWidth={2} color={colors.warning} />
-                  </View>
-                  <Text style={[styles.subtitle, { color: colors.textSecondary, marginBottom: 0 }]}>
-                    Những trang dưới đây được bỏ qua khi sinh quiz để tránh tạo câu hỏi suy diễn
-                    không có căn cứ:
+                  <Text style={[styles.progressTitle, { color: colors.textPrimary }]}>
+                    Các trang đã bỏ qua ({skippedPages.length})
+                  </Text>
+                  <Text style={[styles.subtitle, { color: colors.textMuted, marginBottom: 0 }]}>
+                    Chỉ các trang trống, mục lục hoặc cảm ơn/Q&A được bỏ qua để tránh nhiễu khi sinh quiz:
                   </Text>
                   {skippedPages.map((item) => (
                     <View
                       key={`${item.page_number}-${item.reason}`}
                       style={[styles.skippedRow, { borderTopColor: colors.border }]}
                     >
-                      <View
-                        style={[
-                          styles.skippedPageBadge,
-                          { backgroundColor: colors.warningSoft },
-                        ]}
-                      >
-                        <Text style={[styles.skippedPageText, { color: colors.warning }]}>
-                          Trang {item.page_number}
-                        </Text>
-                      </View>
-                      <Text style={[styles.skippedReason, { color: colors.textSecondary }]}>
+                      <Text style={[styles.skippedPageText, { color: colors.textPrimary }]}>
+                        Trang {item.page_number}
+                      </Text>
+                      <Text style={[styles.skippedReason, { color: colors.textMuted }]}>
                         {formatSkipReason(item.reason)}
                       </Text>
                     </View>

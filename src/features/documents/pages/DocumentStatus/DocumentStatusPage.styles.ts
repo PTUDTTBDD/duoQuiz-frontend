@@ -21,15 +21,15 @@ export const styles = StyleSheet.create({
     fontWeight: "600",
   },
   overline: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
     marginBottom: 4,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "800",
-    lineHeight: 30,
+    fontSize: 22,
+    fontWeight: "700",
+    lineHeight: 28,
     marginBottom: 6,
   },
   subtitle: {
@@ -48,14 +48,16 @@ export const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 10,
   },
   progressTitle: {
     fontSize: 15,
     fontWeight: "700",
+    flex: 1,
   },
   progressPercent: {
     fontSize: 14,
-    fontWeight: "800",
+    fontWeight: "700",
   },
   progressTrack: {
     height: 8,
@@ -66,9 +68,13 @@ export const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 999,
   },
+  liveStageText: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
   stepsList: {
     gap: 10,
-    marginTop: 4,
+    marginTop: 2,
   },
   stepRow: {
     flexDirection: "row",
@@ -76,52 +82,55 @@ export const styles = StyleSheet.create({
     gap: 10,
   },
   stepDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginHorizontal: 4,
   },
   stepText: {
     fontSize: 14,
     lineHeight: 20,
     flex: 1,
   },
-  metricsRow: {
+  metricsStrip: {
     flexDirection: "row",
-    gap: 10,
-  },
-  metricBox: {
-    flex: 1,
-    borderRadius: 14,
+    alignItems: "center",
+    borderRadius: 16,
     borderWidth: 1,
-    padding: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    marginBottom: 16,
+  },
+  metricItem: {
+    flex: 1,
     alignItems: "center",
     gap: 2,
   },
+  metricDivider: {
+    width: 1,
+    height: 28,
+  },
   metricValue: {
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
+    lineHeight: 24,
   },
   metricLabel: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "500",
     textAlign: "center",
   },
   skippedRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 10,
-    paddingVertical: 8,
+    gap: 12,
+    paddingVertical: 10,
     borderTopWidth: 1,
   },
-  skippedPageBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
   skippedPageText: {
-    fontSize: 12,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "600",
   },
   skippedReason: {
     flex: 1,

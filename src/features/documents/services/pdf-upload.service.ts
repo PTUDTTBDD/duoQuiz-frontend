@@ -1,9 +1,10 @@
 import { Platform } from "react-native";
-import type * as FileSystemLegacyType from "expo-file-system/legacy";
+import type * as ExpoFileSystemModule from "expo-file-system";
 import { ApiClientError } from "@/api/client";
 import { hasPdfMagicHeader, validatePdfFile } from "@/lib/file-validation";
 import {
   createDocument,
+  deleteDocument,
   processDocument,
   type CreateDocumentResponse,
   type DocumentItem,
@@ -55,35 +56,14 @@ export class UploadCancelledError extends Error {
   }
 }
 
-const BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-function decodeBase64Prefix(base64: string): Uint8Array {
-  if (typeof globalThis.atob === "function") {
-    const bin = globalThis.atob(base64);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i += 1) {
-      bytes[i] = bin.charCodeAt(i);
-    }
-    return bytes;
-  }
-  const clean = base64.replace(/[^A-Za-z0-9+/]/g, "");
-  const out: number[] = [];
-  for (let i = 0; i < clean.length; i += 4) {
-    const c1 = BASE64_CHARS.indexOf(clean[i]);
-    const c2 = BASE64_CHARS.indexOf(clean[i + 1]);
-    const c3 = i + 2 < clean.length ? BASE64_CHARS.indexOf(clean[i + 2]) : -1;
-    const c4 = i + 3 < clean.length ? BASE64_CHARS.indexOf(clean[i + 3]) : -1;
-    if (c1 < 0 || c2 < 0) break;
-    out.push((c1 << 2) | (c2 >> 4));
-    if (c3 >= 0) out.push(((c2 & 15) << 4) | (c3 >> 2));
-    if (c4 >= 0) out.push(((c3 & 3) << 6) | c4);
-  }
-  return new Uint8Array(out);
+function loadExpoFileSystem(): typeof ExpoFileSystemModule {
+  return require("expo-file-system") as typeof ExpoFileSystemModule;
 }
 
 /**
  * Kiểm tra magic bytes %PDF- phía client khi thiết bị cho phép đọc 5 byte đầu.
- * Nếu trình chọn tệp không hỗ trợ đọc 1 phần (một số content:// URI), bỏ qua để backend kiểm chứng.
+ * Trên Android (content:// URI) và iOS dùng expo-file-system v58 `File`.
+ * Nếu trình chọn tệp không hỗ trợ đọc 1 phần, bỏ qua an toàn để backend kiểm chứng.
  */
 export async function verifyPdfMagicBytesSafely(
   asset: Pick<SelectedPdfAsset, "uri" | "webFile">
@@ -103,18 +83,17 @@ export async function verifyPdfMagicBytesSafely(
       return { ok: true };
     }
 
-    const fsLegacy = require("expo-file-system/legacy") as typeof FileSystemLegacyType;
-    const base64Head = await fsLegacy.readAsStringAsync(asset.uri, {
-      encoding: fsLegacy.EncodingType.Base64,
-      position: 0,
-      length: 5,
-    });
-    const bytes = decodeBase64Prefix(base64Head);
-    if (!hasPdfMagicHeader(bytes)) {
-      return {
-        ok: false,
-        reason: "Nội dung tệp không đúng chuẩn PDF (%PDF-). Vui lòng chọn tệp PDF hợp lệ.",
-      };
+    const { File } = loadExpoFileSystem();
+    const nativeFile = new File(asset.uri);
+    if (typeof nativeFile.slice === "function") {
+      const headBuffer = await nativeFile.slice(0, 5).arrayBuffer();
+      const bytes = new Uint8Array(headBuffer);
+      if (bytes.length >= 5 && !hasPdfMagicHeader(bytes)) {
+        return {
+          ok: false,
+          reason: "Nội dung tệp không đúng chuẩn PDF (%PDF-). Vui lòng chọn tệp PDF hợp lệ.",
+        };
+      }
     }
     return { ok: true };
   } catch {
@@ -133,10 +112,11 @@ export async function resolvePdfSizeBytes(asset: SelectedPdfAsset): Promise<numb
     return asset.webFile?.size ?? null;
   }
   try {
-    const fsLegacy = require("expo-file-system/legacy") as typeof FileSystemLegacyType;
-    const info = await fsLegacy.getInfoAsync(asset.uri);
-    if (info.exists && typeof info.size === "number" && info.size > 0) {
-      return info.size;
+    const { File } = loadExpoFileSystem();
+    const nativeFile = new File(asset.uri);
+    const size = nativeFile.size;
+    if (typeof size === "number" && size > 0) {
+      return size;
     }
   } catch {
     // Fallback null
@@ -146,7 +126,8 @@ export async function resolvePdfSizeBytes(asset: SelectedPdfAsset): Promise<numb
 
 /**
  * Upload nhị phân trực tiếp lên Presigned PUT URL (Cloudflare R2 / MinIO):
- * - Android/iOS: stream trực tiếp từ ổ đĩa bằng expo-file-system (không tốn RAM cho file 25 MB).
+ * - Android/iOS: stream trực tiếp bằng expo-file-system v58 `File.createUploadTask`
+ *   (hỗ trợ thẳng Android `content://` trên cả Expo Go lẫn Release APK, không cần copy ra cache).
  * - Web: XMLHttpRequest PUT Blob có tiến độ % và hỗ trợ abort().
  */
 export function startBinaryUploadToPresignedUrl(
@@ -210,26 +191,23 @@ export function startBinaryUploadToPresignedUrl(
     };
   }
 
-  const fsLegacy = require("expo-file-system/legacy") as typeof FileSystemLegacyType;
+  const { File, UploadType } = loadExpoFileSystem();
   let cancelled = false;
-  const task = fsLegacy.createUploadTask(
-    uploadUrl,
-    uri,
-    {
-      httpMethod: "PUT",
-      uploadType: fsLegacy.FileSystemUploadType.BINARY_CONTENT,
-      headers: uploadHeaders,
-    },
-    (progressData) => {
-      if (progressData.totalBytesExpectedToSend > 0) {
+  const nativeFile = new File(uri);
+  const task = nativeFile.createUploadTask(uploadUrl, {
+    httpMethod: "PUT",
+    uploadType: UploadType.BINARY_CONTENT,
+    headers: uploadHeaders,
+    onProgress: (progressData) => {
+      if (progressData.totalBytes > 0) {
         const pct = Math.min(
           100,
-          Math.round((progressData.totalBytesSent / progressData.totalBytesExpectedToSend) * 100)
+          Math.round((progressData.bytesSent / progressData.totalBytes) * 100)
         );
         onProgress?.(pct);
       }
-    }
-  );
+    },
+  });
 
   const promise = task
     .uploadAsync()
@@ -256,7 +234,7 @@ export function startBinaryUploadToPresignedUrl(
     cancel: async () => {
       cancelled = true;
       try {
-        await task.cancelAsync();
+        task.cancel();
       } catch {
         // Ignore if task already finished
       }
@@ -273,6 +251,7 @@ export interface SequentialUploadDeps {
   }) => Promise<CreateDocumentResponse>;
   uploadBinaryFn?: (params: UploadBinaryParams) => CancellableUploadHandle;
   processDocumentFn?: (documentId: string) => Promise<ProcessDocumentResponse>;
+  deleteDocumentFn?: (documentId: string) => Promise<void>;
   resolveSizeFn?: (asset: SelectedPdfAsset) => Promise<number | null>;
   verifyMagicBytesFn?: (
     asset: Pick<SelectedPdfAsset, "uri" | "webFile">
@@ -285,7 +264,9 @@ export interface SequentialUploadController {
 
 /**
  * Tải lên tuần tự nhiều tệp PDF cho một môn học.
- * Lỗi ở một tệp không chặn các tệp hợp lệ phía sau; hỗ trợ hủy bất kỳ lúc nào.
+ * - Lỗi ở một tệp không chặn các tệp hợp lệ phía sau; hỗ trợ hủy bất kỳ lúc nào.
+ * - Tự động dọn bản ghi nháp `UPLOADED` trên server nếu upload nhị phân thất bại hoặc bị hủy
+ *   để không để lại tài liệu treo ở 0% trong danh sách môn học.
  */
 export function runSequentialPdfUploadQueue(
   subjectId: string,
@@ -296,6 +277,7 @@ export function runSequentialPdfUploadQueue(
   const createFn = deps.createDocumentFn ?? createDocument;
   const uploadFn = deps.uploadBinaryFn ?? startBinaryUploadToPresignedUrl;
   const processFn = deps.processDocumentFn ?? processDocument;
+  const deleteFn = deps.deleteDocumentFn ?? deleteDocument;
   const sizeFn = deps.resolveSizeFn ?? resolvePdfSizeBytes;
   const magicFn = deps.verifyMagicBytesFn ?? verifyPdfMagicBytesSafely;
 
@@ -315,6 +297,15 @@ export function runSequentialPdfUploadQueue(
     onItemUpdate(results[index].asset.localId, patch);
   };
 
+  const cleanupDraftSafely = async (documentId: string | null) => {
+    if (!documentId) return;
+    try {
+      await deleteFn(documentId);
+    } catch {
+      // Best-effort cleanup; user can still remove stale UPLOADED draft manually if network dropped
+    }
+  };
+
   const promise = (async () => {
     for (let i = 0; i < assets.length; i += 1) {
       const asset = assets[i];
@@ -322,6 +313,9 @@ export function runSequentialPdfUploadQueue(
         updateAt(i, { status: "cancelled", errorMessage: "Đã hủy trước khi tải lên." });
         continue;
       }
+
+      let createdDraftId: string | null = null;
+      let processEnqueued = false;
 
       try {
         const sizeBytes = await sizeFn(asset);
@@ -362,11 +356,13 @@ export function runSequentialPdfUploadQueue(
           mimeType: "application/pdf",
           sizeBytes,
         });
+        createdDraftId = created.document.id;
 
         updateAt(i, { document: created.document, progress: 5 });
 
         if (stopRequested) {
-          updateAt(i, { status: "cancelled", errorMessage: "Đã hủy tải lên." });
+          await cleanupDraftSafely(createdDraftId);
+          updateAt(i, { document: null, status: "cancelled", errorMessage: "Đã hủy tải lên." });
           continue;
         }
 
@@ -385,12 +381,14 @@ export function runSequentialPdfUploadQueue(
         activeUpload = null;
 
         if (stopRequested) {
-          updateAt(i, { status: "cancelled", errorMessage: "Đã hủy tải lên." });
+          await cleanupDraftSafely(createdDraftId);
+          updateAt(i, { document: null, status: "cancelled", errorMessage: "Đã hủy tải lên." });
           continue;
         }
 
         updateAt(i, { status: "processing", progress: 98 });
         const processed = await processFn(created.document.id);
+        processEnqueued = true;
         updateAt(i, {
           status: "queued",
           progress: 100,
@@ -399,8 +397,15 @@ export function runSequentialPdfUploadQueue(
         });
       } catch (error) {
         activeUpload = null;
+        if (!processEnqueued) {
+          await cleanupDraftSafely(createdDraftId);
+        }
         if (error instanceof UploadCancelledError || stopRequested) {
-          updateAt(i, { status: "cancelled", errorMessage: "Đã hủy tải lên." });
+          updateAt(i, {
+            document: processEnqueued ? results[i].document : null,
+            status: "cancelled",
+            errorMessage: "Đã hủy tải lên.",
+          });
           continue;
         }
         const message =
@@ -409,7 +414,11 @@ export function runSequentialPdfUploadQueue(
             : error instanceof Error && error.message
               ? error.message
               : "Tải tệp lên thất bại. Vui lòng thử lại.";
-        updateAt(i, { status: "failed", errorMessage: message });
+        updateAt(i, {
+          document: processEnqueued ? results[i].document : null,
+          status: "failed",
+          errorMessage: message,
+        });
       }
     }
     return results;

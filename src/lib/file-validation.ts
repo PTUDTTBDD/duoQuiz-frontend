@@ -66,6 +66,12 @@ export function formatFileSize(bytes: number | null | undefined): string {
 
 export function formatSkipReason(reason: string | null | undefined): string {
   switch (reason) {
+    case "BLANK_PAGE":
+      return "Trang trống hoặc chỉ có số trang";
+    case "TABLE_OF_CONTENTS":
+      return "Trang mục lục / danh mục nội dung";
+    case "THANK_YOU_OR_QA":
+      return "Trang cảm ơn hoặc hỏi đáp (Q&A)";
     case "LOW_TEXT_CONTENT":
       return "Trang quá ít nội dung chữ";
     case "DIAGRAM_ONLY":
@@ -73,7 +79,7 @@ export function formatSkipReason(reason: string | null | undefined): string {
     case "UNREADABLE_TEXT":
       return "Không nhận diện được chữ rõ ràng";
     default:
-      return reason?.trim() ? reason : "Trang không đủ văn bản để sinh câu hỏi";
+      return reason?.trim() ? reason : "Trang không có nội dung ôn tập";
   }
 }
 

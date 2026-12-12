@@ -7,6 +7,7 @@ import { BottomSheetModal } from "@/components/ui/BottomSheetModal/BottomSheetMo
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import {
   ArrowLeft,
+  RefreshCw,
   Sparkles,
   Trash2,
 } from "@/components/ui/Icons/LucideIcons";
@@ -16,8 +17,10 @@ import { isDocumentInProgress } from "@/features/documents/api/documents.api";
 import {
   useDeleteDocumentMutation,
   useDocumentDetailQuery,
+  useRetryProcessDocumentMutation,
 } from "@/features/documents/hooks/useDocuments";
 import { formatFileSize, formatSkipReason } from "@/lib/file-validation";
+import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./DocumentDetailPage.styles";
 
@@ -29,9 +32,26 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
   const doc = detailQuery.data?.document;
   const pages = detailQuery.data?.pages ?? [];
   const deleteMutation = useDeleteDocumentMutation(doc?.subjectId);
+  const reparseMutation = useRetryProcessDocumentMutation(doc?.subjectId);
 
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [reparseError, setReparseError] = useState<string | null>(null);
+
+  const handleReparse = async () => {
+    if (!doc) return;
+    setReparseError(null);
+    try {
+      await reparseMutation.mutateAsync({ documentId: doc.id, force: true });
+      router.replace(`/documents/${doc.id}/status` as Href);
+    } catch (err) {
+      setReparseError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Không thể yêu cầu phân tích lại tài liệu lúc này. Vui lòng thử lại."
+      );
+    }
+  };
 
   const handleConfirmDelete = async () => {
     if (!doc) return;
@@ -73,7 +93,7 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
           <ResponsiveContainer variant="form">
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.back()}
+              onPress={() => safeGoBack(router, "/(tabs)/subjects" as Href)}
               style={styles.backButton}
             >
               <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
@@ -97,6 +117,16 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
   const skippedPages = Array.isArray(doc.skippedPages) ? doc.skippedPages : [];
   const usablePages = Math.max(0, totalPages - skippedPages.length);
   const inProgress = isDocumentInProgress(doc.status);
+  const isFailed = doc.status === "FAILED_PARSING";
+
+  const statusText =
+    doc.status === "READY"
+      ? "Sẵn sàng"
+      : isFailed
+        ? "Lỗi xử lý"
+        : inProgress
+          ? "Đang xử lý"
+          : "Chưa hoàn tất";
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
@@ -117,52 +147,72 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
           >
-            <Text style={[styles.overline, { color: colors.primaryDark }]}>CHI TIẾT TÀI LIỆU</Text>
+            <View style={styles.headerMetaRow}>
+              <Text style={[styles.overline, { color: colors.primaryDark }]}>CHI TIẾT TÀI LIỆU</Text>
+              <View style={styles.statusInline}>
+                <View
+                  style={[
+                    styles.statusDot,
+                    {
+                      backgroundColor: isFailed
+                        ? colors.error
+                        : doc.status === "READY"
+                          ? colors.primaryDark
+                          : colors.textMuted,
+                    },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.statusLabel,
+                    {
+                      color: isFailed ? colors.error : colors.textSecondary,
+                    },
+                  ]}
+                >
+                  {statusText}
+                </Text>
+              </View>
+            </View>
+
             <Text style={[styles.title, { color: colors.textPrimary }]}>
               {doc.originalFilename}
             </Text>
-            <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+            <Text style={[styles.metaText, { color: colors.textMuted }]}>
               Dung lượng: {formatFileSize(doc.sizeBytes)}
             </Text>
 
-            <View style={styles.statsRow}>
-              <View
-                style={[
-                  styles.pill,
-                  {
-                    backgroundColor:
-                      doc.status === "READY" ? colors.successSoft : colors.primarySoft,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.pillText,
-                    { color: doc.status === "READY" ? colors.success : colors.primaryDark },
-                  ]}
-                >
-                  {doc.status === "READY" ? "Sẵn sàng" : doc.status}
+            <View style={[styles.metricsStrip, { borderTopColor: colors.border }]}>
+              <View style={styles.metricItem}>
+                <Text style={[styles.metricValue, { color: colors.textPrimary }]}>
+                  {totalPages}
                 </Text>
+                <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Tổng trang</Text>
               </View>
-              <View style={[styles.pill, { backgroundColor: colors.primarySoft }]}>
-                <Text style={[styles.pillText, { color: colors.primaryDark }]}>
-                  {totalPages} trang tổng cộng
+
+              <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+
+              <View style={[styles.metricItem, styles.metricItemCentered]}>
+                <Text style={[styles.metricValue, { color: colors.primaryDark }]}>
+                  {usablePages}
                 </Text>
+                <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Khả dụng</Text>
               </View>
-              <View style={[styles.pill, { backgroundColor: colors.successSoft }]}>
-                <Text style={[styles.pillText, { color: colors.success }]}>
-                  {usablePages} trang khả dụng
+
+              <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+
+              <View style={[styles.metricItem, styles.metricItemCentered]}>
+                <Text style={[styles.metricValue, { color: colors.textSecondary }]}>
+                  {skippedPages.length}
                 </Text>
+                <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Bỏ qua</Text>
               </View>
-              {skippedPages.length > 0 ? (
-                <View style={[styles.pill, { backgroundColor: colors.warningSoft }]}>
-                  <Text style={[styles.pillText, { color: colors.warning }]}>
-                    {skippedPages.length} trang bỏ qua
-                  </Text>
-                </View>
-              ) : null}
             </View>
           </View>
+
+          {reparseError ? (
+            <InfoCallout tone="error" body={reparseError} style={styles.callout} />
+          ) : null}
 
           <View style={styles.actionsRow}>
             {doc.status === "READY" && usablePages > 0 ? (
@@ -187,10 +237,22 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
               />
             ) : null}
 
+            {doc.status === "READY" || doc.status === "FAILED_PARSING" ? (
+              <DuoQuizButton
+                label="Phân tích lại tài liệu"
+                variant="secondary"
+                loading={reparseMutation.isPending}
+                leftIcon={<RefreshCw size={17} strokeWidth={2} color={colors.primaryDark} />}
+                onPress={() => {
+                  void handleReparse();
+                }}
+              />
+            ) : null}
+
             <DuoQuizButton
               label="Xóa tài liệu"
               variant="danger"
-              disabled={inProgress}
+              disabled={inProgress || reparseMutation.isPending}
               leftIcon={<Trash2 size={18} strokeWidth={2} color={colors.onPrimary} />}
               onPress={() => {
                 setDeleteError(null);
@@ -207,19 +269,17 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
               ]}
             >
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                Trang ít chữ / bị bỏ qua ({skippedPages.length})
+                Trang đã bỏ qua ({skippedPages.length})
               </Text>
               {skippedPages.map((item) => (
                 <View
                   key={`${item.page_number}-${item.reason}`}
                   style={[styles.skippedRow, { borderTopColor: colors.border }]}
                 >
-                  <View style={[styles.pill, { backgroundColor: colors.warningSoft }]}>
-                    <Text style={[styles.pillText, { color: colors.warning }]}>
-                      Trang {item.page_number}
-                    </Text>
-                  </View>
-                  <Text style={[styles.skippedReason, { color: colors.textSecondary }]}>
+                  <Text style={[styles.skippedPageText, { color: colors.textPrimary }]}>
+                    Trang {item.page_number}
+                  </Text>
+                  <Text style={[styles.skippedReason, { color: colors.textMuted }]}>
                     {formatSkipReason(item.reason)}
                   </Text>
                 </View>
@@ -235,10 +295,10 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
               ]}
             >
               <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
-                Xem ảnh trang đã tách ({pages.length})
+                Ảnh trang đã tách ({pages.length})
               </Text>
-              <Text style={[styles.metaText, { color: colors.textSecondary }]}>
-                Chạm vào từng trang để mở ảnh WebP đối chiếu nguồn từ Cloudflare R2.
+              <Text style={[styles.metaText, { color: colors.textMuted }]}>
+                Chạm vào từng trang để mở ảnh WebP đối chiếu nguồn từ kho lưu trữ.
               </Text>
               <View style={styles.pagesGrid}>
                 {pages.map((p) => (
@@ -253,23 +313,26 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
                     style={[
                       styles.pageTile,
                       {
-                        backgroundColor: p.isSkipped
-                          ? colors.warningSoft
-                          : colors.primaryTintSurface,
-                        borderColor: p.isSkipped ? colors.warning : colors.border,
+                        backgroundColor: p.isSkipped ? colors.canvas : colors.surface,
+                        borderColor: colors.border,
                       },
                     ]}
                   >
-                    <Text style={[styles.pageTileTitle, { color: colors.textPrimary }]}>
+                    <Text
+                      style={[
+                        styles.pageTileTitle,
+                        { color: p.isSkipped ? colors.textMuted : colors.textPrimary },
+                      ]}
+                    >
                       Trang {p.pageNumber}
                     </Text>
                     <Text
                       style={[
                         styles.pageTileSub,
-                        { color: p.isSkipped ? colors.warning : colors.primaryDark },
+                        { color: p.isSkipped ? colors.textMuted : colors.primaryDark },
                       ]}
                     >
-                      {p.isSkipped ? "Bỏ qua" : "Xem WebP →"}
+                      {p.isSkipped ? "Đã bỏ qua" : "Xem trang →"}
                     </Text>
                   </Pressable>
                 ))}
@@ -285,7 +348,7 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
           if (!deleteMutation.isPending) setDeleteVisible(false);
         }}
         title="Xóa tài liệu PDF?"
-        subtitle={`Tệp "${doc.originalFilename}" và toàn bộ ${totalPages} ảnh trang WebP sẽ bị xóa vĩnh viễn khỏi PostgreSQL và Cloudflare R2.`}
+        subtitle={`Tệp "${doc.originalFilename}" và toàn bộ ${totalPages} ảnh trang WebP sẽ bị xóa vĩnh viễn khỏi hệ thống và kho lưu trữ.`}
       >
         {deleteError ? (
           <InfoCallout tone="error" body={deleteError} style={styles.callout} />

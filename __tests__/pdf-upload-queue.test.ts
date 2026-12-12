@@ -136,6 +136,7 @@ describe("pdf-upload.service sequential queue", () => {
       uploadStarted = resolve;
     });
 
+    const deleteDocumentFn = jest.fn(async () => undefined);
     const { promise, controller } = runSequentialPdfUploadQueue(
       "subj-1",
       [makeAsset("1", "big1.pdf"), makeAsset("2", "big2.pdf")],
@@ -158,6 +159,7 @@ describe("pdf-upload.service sequential queue", () => {
           },
         }),
         processDocumentFn: jest.fn(),
+        deleteDocumentFn,
         verifyMagicBytesFn: async () => ({ ok: true }),
       }
     );
@@ -167,7 +169,40 @@ describe("pdf-upload.service sequential queue", () => {
 
     const results = await promise;
     expect(results[0].status).toBe("cancelled");
+    expect(results[0].document).toBeNull();
     expect(results[1].status).toBe("cancelled");
+    expect(deleteDocumentFn).toHaveBeenCalledWith("doc-1");
+  });
+
+  it("auto-cleans up UPLOADED draft document when binary upload fails", async () => {
+    const deleteDocumentFn = jest.fn(async () => undefined);
+
+    const { promise } = runSequentialPdfUploadQueue(
+      "subj-1",
+      [makeAsset("fail-upload", "broken.pdf")],
+      () => undefined,
+      {
+        createDocumentFn: async ({ originalFilename }) => ({
+          document: makeDoc("doc-orphan-1", originalFilename, "UPLOADED"),
+          uploadUrl: "https://r2.example.com/doc-orphan-1",
+          uploadMethod: "PUT",
+          uploadHeaders: { "Content-Type": "application/pdf" },
+          uploadExpiresInSeconds: 300,
+        }),
+        uploadBinaryFn: () => ({
+          promise: Promise.reject(new Error("Network error")),
+          cancel: async () => undefined,
+        }),
+        processDocumentFn: jest.fn(),
+        deleteDocumentFn,
+        verifyMagicBytesFn: async () => ({ ok: true }),
+      }
+    );
+
+    const results = await promise;
+    expect(results[0].status).toBe("failed");
+    expect(results[0].document).toBeNull();
+    expect(deleteDocumentFn).toHaveBeenCalledWith("doc-orphan-1");
   });
 });
 

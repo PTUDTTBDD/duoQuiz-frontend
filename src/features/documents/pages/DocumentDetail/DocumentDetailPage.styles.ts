@@ -27,33 +27,67 @@ export const styles = StyleSheet.create({
     gap: 12,
     marginBottom: 16,
   },
+  headerMetaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
   overline: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
   },
+  statusInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statusLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
   title: {
-    fontSize: 22,
-    fontWeight: "800",
+    fontSize: 21,
+    fontWeight: "700",
     lineHeight: 28,
   },
   metaText: {
     fontSize: 13,
     lineHeight: 19,
   },
-  statsRow: {
+  metricsStrip: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
+    alignItems: "center",
+    borderTopWidth: 1,
+    paddingTop: 14,
+    marginTop: 2,
   },
-  pill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+  metricItem: {
+    flex: 1,
+    gap: 2,
   },
-  pillText: {
-    fontSize: 12,
+  metricItemCentered: {
+    alignItems: "center",
+  },
+  metricDivider: {
+    width: 1,
+    height: 28,
+  },
+  metricValue: {
+    fontSize: 18,
     fontWeight: "700",
+    lineHeight: 22,
+  },
+  metricLabel: {
+    fontSize: 12,
+    fontWeight: "500",
+    lineHeight: 16,
   },
   actionsRow: {
     gap: 10,
@@ -69,9 +103,9 @@ export const styles = StyleSheet.create({
     gap: 10,
   },
   pageTile: {
-    minWidth: 94,
+    minWidth: 96,
     flexGrow: 1,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -79,19 +113,23 @@ export const styles = StyleSheet.create({
   },
   pageTileTitle: {
     fontSize: 14,
-    fontWeight: "700",
+    fontWeight: "600",
   },
   pageTileSub: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontSize: 12,
+    fontWeight: "500",
   },
   skippedRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    gap: 10,
-    paddingVertical: 8,
+    gap: 12,
+    paddingVertical: 10,
     borderTopWidth: 1,
+  },
+  skippedPageText: {
+    fontSize: 13,
+    fontWeight: "600",
   },
   skippedReason: {
     flex: 1,

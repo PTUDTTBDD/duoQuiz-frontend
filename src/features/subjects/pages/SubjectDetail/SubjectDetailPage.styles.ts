@@ -24,7 +24,7 @@ export const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 1,
     padding: 18,
-    gap: 10,
+    gap: 12,
     marginBottom: 16,
   },
   headerTopRow: {
@@ -33,38 +33,51 @@ export const styles = StyleSheet.create({
     gap: 10,
   },
   colorBar: {
-    width: 6,
-    height: 28,
+    width: 4,
+    height: 30,
     borderRadius: 999,
   },
   overline: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
   },
   title: {
-    fontSize: 24,
-    fontWeight: "800",
-    lineHeight: 30,
+    fontSize: 22,
+    fontWeight: "700",
+    lineHeight: 28,
   },
   description: {
     fontSize: 14,
     lineHeight: 20,
   },
-  statsRow: {
+  metricsStrip: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 4,
+    alignItems: "center",
+    borderTopWidth: 1,
+    paddingTop: 14,
+    marginTop: 2,
   },
-  statPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 999,
+  metricItem: {
+    flex: 1,
+    gap: 2,
   },
-  statText: {
+  metricItemCentered: {
+    alignItems: "center",
+  },
+  metricDivider: {
+    width: 1,
+    height: 28,
+  },
+  metricValue: {
+    fontSize: 18,
+    fontWeight: "700",
+    lineHeight: 22,
+  },
+  metricLabel: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "500",
+    lineHeight: 16,
   },
   actionsRow: {
     flexDirection: "row",
@@ -75,15 +88,15 @@ export const styles = StyleSheet.create({
     flex: 1,
   },
   sectionLabel: {
-    fontSize: 13,
+    fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 0.6,
+    letterSpacing: 0.9,
     marginBottom: 10,
   },
   docCard: {
-    borderRadius: 18,
+    borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 12,
+    marginBottom: 10,
     overflow: "hidden",
   },
   docTopRow: {
@@ -98,9 +111,10 @@ export const styles = StyleSheet.create({
     padding: 14,
   },
   docIconWrap: {
-    width: 42,
-    height: 42,
+    width: 40,
+    height: 40,
     borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     marginTop: 2,
@@ -111,31 +125,28 @@ export const styles = StyleSheet.create({
   },
   docTitle: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: "600",
     lineHeight: 20,
   },
   docMeta: {
     fontSize: 12,
     lineHeight: 17,
   },
-  badgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 4,
-  },
-  statusBadge: {
+  statusRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
+    marginTop: 4,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   statusText: {
     fontSize: 12,
-    fontWeight: "700",
+    fontWeight: "600",
+    lineHeight: 16,
   },
   moreBtn: {
     padding: 12,

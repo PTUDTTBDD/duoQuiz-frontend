@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ApiClientError } from "@/api/client";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal/BottomSheetModal";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
+import { StandaloneBottomNav } from "@/components/ui/DuoQuizBottomNav/DuoQuizBottomNav";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -26,6 +27,7 @@ import {
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import {
+  isDocumentDraftUpload,
   isDocumentInProgress,
   type DocumentItem,
 } from "@/features/documents/api/documents.api";
@@ -37,6 +39,7 @@ import {
 import { getSubjectById } from "@/features/subjects/api/subjects.api";
 import { SUBJECTS_QUERY_KEY } from "@/features/subjects/hooks/useSubjects";
 import { formatFileSize } from "@/lib/file-validation";
+import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./SubjectDetailPage.styles";
 
@@ -103,30 +106,37 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
     }
   };
 
-  const renderStatusBadge = (doc: DocumentItem) => {
+  const renderStatusIndicator = (doc: DocumentItem) => {
     if (doc.status === "READY") {
       return (
-        <View style={[styles.statusBadge, { backgroundColor: colors.successSoft }]}>
-          <Text style={[styles.statusText, { color: colors.success }]}>Sẵn sàng</Text>
+        <View style={styles.statusRow}>
+          <View style={[styles.statusDot, { backgroundColor: colors.primaryDark }]} />
+          <Text style={[styles.statusText, { color: colors.textSecondary }]}>Sẵn sàng tạo quiz</Text>
         </View>
       );
     }
     if (doc.status === "FAILED_PARSING") {
       return (
-        <View style={[styles.statusBadge, { backgroundColor: colors.errorSoft }]}>
-          <Text style={[styles.statusText, { color: colors.error }]}>Lỗi xử lý</Text>
+        <View style={styles.statusRow}>
+          <View style={[styles.statusDot, { backgroundColor: colors.error }]} />
+          <Text style={[styles.statusText, { color: colors.error }]}>Lỗi xử lý PDF</Text>
         </View>
       );
     }
-    const label =
-      doc.status === "PARSING"
-        ? "Đang phân tích & OCR..."
-        : doc.status === "QUEUED"
-          ? "Đang chờ xử lý..."
-          : "Đã tải lên";
+    if (isDocumentDraftUpload(doc.status)) {
+      return (
+        <View style={styles.statusRow}>
+          <View style={[styles.statusDot, { backgroundColor: colors.textMuted }]} />
+          <Text style={[styles.statusText, { color: colors.textMuted }]}>
+            Chưa hoàn tất tải lên
+          </Text>
+        </View>
+      );
+    }
+    const label = doc.status === "PARSING" ? "Đang phân tích & OCR..." : "Đang chờ xử lý...";
     return (
-      <View style={[styles.statusBadge, { backgroundColor: colors.primarySoft }]}>
-        <ActivityIndicator size="small" color={colors.primaryDark} />
+      <View style={styles.statusRow}>
+        <ActivityIndicator size="small" color={colors.primary} />
         <Text style={[styles.statusText, { color: colors.primaryDark }]}>{label}</Text>
       </View>
     );
@@ -136,20 +146,15 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
     const inProgress = isDocumentInProgress(item.status);
     const isFailed = item.status === "FAILED_PARSING";
     const isReady = item.status === "READY";
+    const isDraft = isDocumentDraftUpload(item.status);
     const skippedCount = Array.isArray(item.skippedPages) ? item.skippedPages.length : 0;
-
-    const iconBg = isReady
-      ? colors.successSoft
-      : isFailed
-        ? colors.errorSoft
-        : colors.primarySoft;
 
     const metaParts = [formatFileSize(item.sizeBytes)];
     if (typeof item.pageCount === "number" && item.pageCount > 0) {
       metaParts.push(`${item.pageCount} trang`);
     }
     if (skippedCount > 0) {
-      metaParts.push(`${skippedCount} trang bỏ qua`);
+      metaParts.push(`${skippedCount} bỏ qua`);
     }
 
     return (
@@ -168,13 +173,23 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
             onPress={() => handleOpenDocument(item)}
             style={styles.docMainPress}
           >
-            <View style={[styles.docIconWrap, { backgroundColor: iconBg }]}>
+            <View
+              style={[
+                styles.docIconWrap,
+                {
+                  backgroundColor: isFailed ? colors.errorSoft : colors.canvas,
+                  borderColor: isFailed ? colors.error : colors.border,
+                },
+              ]}
+            >
               {isReady ? (
-                <FileCheck2 size={20} strokeWidth={2} color={colors.success} />
+                <FileCheck2 size={18} strokeWidth={1.9} color={colors.primaryDark} />
               ) : isFailed ? (
-                <AlertTriangle size={20} strokeWidth={2} color={colors.error} />
+                <AlertTriangle size={18} strokeWidth={1.9} color={colors.error} />
+              ) : isDraft ? (
+                <FileText size={18} strokeWidth={1.9} color={colors.textMuted} />
               ) : (
-                <Clock size={20} strokeWidth={2} color={colors.primaryDark} />
+                <Clock size={18} strokeWidth={1.9} color={colors.primary} />
               )}
             </View>
 
@@ -182,10 +197,10 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
               <Text style={[styles.docTitle, { color: colors.textPrimary }]} numberOfLines={2}>
                 {item.originalFilename}
               </Text>
-              <Text style={[styles.docMeta, { color: colors.textSecondary }]}>
-                {metaParts.join(" • ")}
+              <Text style={[styles.docMeta, { color: colors.textMuted }]}>
+                {metaParts.join(" · ")}
               </Text>
-              <View style={styles.badgeRow}>{renderStatusBadge(item)}</View>
+              {renderStatusIndicator(item)}
             </View>
           </Pressable>
 
@@ -199,7 +214,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
             }}
             style={[styles.moreBtn, inProgress ? { opacity: 0.35 } : null]}
           >
-            <Trash2 size={18} strokeWidth={2} color={colors.textMuted} />
+            <Trash2 size={17} strokeWidth={1.9} color={colors.textMuted} />
           </Pressable>
         </View>
 
@@ -227,7 +242,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
     <>
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.back()}
+        onPress={() => safeGoBack(router, "/(tabs)/subjects" as Href)}
         style={styles.backButton}
       >
         <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
@@ -261,24 +276,34 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
           </Text>
         ) : null}
 
-        <View style={styles.statsRow}>
-          <View style={[styles.statPill, { backgroundColor: colors.primarySoft }]}>
-            <Text style={[styles.statText, { color: colors.primaryDark }]}>
-              {documents.length} tài liệu PDF
+        <View style={[styles.metricsStrip, { borderTopColor: colors.border }]}>
+          <View style={styles.metricItem}>
+            <Text style={[styles.metricValue, { color: colors.textPrimary }]}>
+              {documents.length}
             </Text>
+            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Tài liệu PDF</Text>
           </View>
-          <View style={[styles.statPill, { backgroundColor: colors.successSoft }]}>
-            <Text style={[styles.statText, { color: colors.success }]}>
-              {readyCount} sẵn sàng tạo quiz
+
+          <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+
+          <View style={[styles.metricItem, styles.metricItemCentered]}>
+            <Text style={[styles.metricValue, { color: colors.primaryDark }]}>{readyCount}</Text>
+            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Sẵn sàng quiz</Text>
+          </View>
+
+          <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
+
+          <View style={[styles.metricItem, styles.metricItemCentered]}>
+            <Text
+              style={[
+                styles.metricValue,
+                { color: processingCount > 0 ? colors.primary : colors.textMuted },
+              ]}
+            >
+              {processingCount}
             </Text>
+            <Text style={[styles.metricLabel, { color: colors.textMuted }]}>Đang xử lý</Text>
           </View>
-          {processingCount > 0 ? (
-            <View style={[styles.statPill, { backgroundColor: colors.warningSoft }]}>
-              <Text style={[styles.statText, { color: colors.warning }]}>
-                {processingCount} đang xử lý
-              </Text>
-            </View>
-          ) : null}
         </View>
       </View>
 
@@ -321,7 +346,10 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
   );
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+    <SafeAreaView
+      edges={["top", "left", "right"]}
+      style={[styles.safeArea, { backgroundColor: colors.canvas }]}
+    >
       <ResponsiveContainer variant="content" style={{ flex: 1 }}>
         {documentsQuery.isLoading ? (
           <View style={styles.listContent}>
@@ -381,6 +409,8 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
           />
         )}
       </ResponsiveContainer>
+
+      <StandaloneBottomNav activeTab="subjects" />
 
       <BottomSheetModal
         visible={Boolean(deleteTarget)}

@@ -26,8 +26,12 @@ export interface ListDocumentsResponse {
 
 export interface DocumentPageSummary {
   pageNumber: number;
+  width?: number;
+  height?: number;
   isSkipped: boolean;
   skipReason: string | null;
+  imageUrl?: string;
+  imageExpiresInSeconds?: number;
 }
 
 export interface DocumentDetailResponse {
@@ -43,6 +47,10 @@ export interface ProcessDocumentResponse {
 export interface DocumentStatusResponse {
   document: DocumentItem;
   progress: number;
+  stage?: string;
+  stageLabel?: string;
+  processedPages?: number;
+  totalPages?: number;
 }
 
 export interface DocumentPageImage {
@@ -62,7 +70,11 @@ export interface DocumentPageResponse {
 }
 
 export function isDocumentInProgress(status: DocumentStatus): boolean {
-  return status === "UPLOADED" || status === "QUEUED" || status === "PARSING";
+  return status === "QUEUED" || status === "PARSING";
+}
+
+export function isDocumentDraftUpload(status: DocumentStatus): boolean {
+  return status === "UPLOADED";
 }
 
 export function createDocument(payload: CreateDocumentPayload): Promise<CreateDocumentResponse> {
@@ -81,9 +93,13 @@ export function getDocument(documentId: string): Promise<DocumentDetailResponse>
   return apiRequest<DocumentDetailResponse>(`/documents/${encodeURIComponent(documentId)}`);
 }
 
-export function processDocument(documentId: string): Promise<ProcessDocumentResponse> {
+export function processDocument(
+  documentId: string,
+  options?: { force?: boolean }
+): Promise<ProcessDocumentResponse> {
+  const query = options?.force ? "?force=true" : "";
   return apiRequest<ProcessDocumentResponse>(
-    `/documents/${encodeURIComponent(documentId)}/process`,
+    `/documents/${encodeURIComponent(documentId)}/process${query}`,
     {
       method: "POST",
     }

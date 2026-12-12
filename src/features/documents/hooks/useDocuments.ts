@@ -9,7 +9,7 @@ import {
   processDocument,
 } from "../api/documents.api";
 
-export const DOCUMENT_POLL_INTERVAL_MS = 2500;
+export const DOCUMENT_POLL_INTERVAL_MS = 1500;
 
 export const documentKeys = {
   all: ["documents"] as const,
@@ -43,6 +43,7 @@ export function useDocumentDetailQuery(documentId: string) {
     queryKey: documentKeys.detail(documentId),
     queryFn: () => getDocument(documentId),
     enabled: Boolean(documentId),
+    staleTime: 8 * 60 * 1000, // Pre-signed WebP URLs có hiệu lực 15 phút
   });
 }
 
@@ -61,20 +62,30 @@ export function useDocumentStatusQuery(documentId: string) {
   });
 }
 
-export function useDocumentPageQuery(documentId: string, pageNumber: number) {
+export function useDocumentPageQuery(
+  documentId: string,
+  pageNumber: number,
+  enabled = true
+) {
   return useQuery({
     queryKey: documentKeys.page(documentId, pageNumber),
     queryFn: () => getDocumentPage(documentId, pageNumber),
-    enabled: Boolean(documentId) && pageNumber > 0,
+    enabled: Boolean(documentId) && pageNumber > 0 && enabled,
     staleTime: 10 * 60 * 1000, // Signed WebP URL có hiệu lực 15 phút
   });
 }
 
+export type RetryProcessInput = string | { documentId: string; force?: boolean };
+
 export function useRetryProcessDocumentMutation(subjectId?: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (documentId: string) => processDocument(documentId),
-    onSuccess: (_data, documentId) => {
+    mutationFn: (input: RetryProcessInput) =>
+      typeof input === "string"
+        ? processDocument(input)
+        : processDocument(input.documentId, { force: input.force }),
+    onSuccess: (_data, input) => {
+      const documentId = typeof input === "string" ? input : input.documentId;
       void queryClient.invalidateQueries({ queryKey: documentKeys.status(documentId) });
       void queryClient.invalidateQueries({ queryKey: documentKeys.detail(documentId) });
       if (subjectId) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
 import { useRouter, type Href } from "expo-router";
@@ -25,6 +25,7 @@ import {
 } from "@/features/documents/services/pdf-upload.service";
 import { useSubjectsQuery } from "@/features/subjects/hooks/useSubjects";
 import { formatFileSize, validatePdfFile } from "@/lib/file-validation";
+import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./UploadPage.styles";
 
@@ -60,7 +61,8 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
     const picked = await DocumentPicker.getDocumentAsync({
       type: "application/pdf",
       multiple: true,
-      copyToCacheDirectory: true,
+      // Android: giữ nguyên content:// URI để expo-file-system v58 stream trực tiếp trên cả Expo Go và Release APK
+      copyToCacheDirectory: Platform.OS !== "android",
     });
 
     if (picked.canceled || !picked.assets?.length) {
@@ -189,7 +191,12 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
           <Pressable
             accessibilityRole="button"
             disabled={isUploading}
-            onPress={() => router.back()}
+            onPress={() =>
+              safeGoBack(
+                router,
+                (selectedSubjectId ? `/subjects/${selectedSubjectId}` : "/(tabs)/subjects") as Href
+              )
+            }
             style={styles.backButton}
           >
             <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
