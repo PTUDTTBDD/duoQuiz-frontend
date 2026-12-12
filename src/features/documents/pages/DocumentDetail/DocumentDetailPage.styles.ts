@@ -70,10 +70,8 @@ export const styles = StyleSheet.create({
   },
   metricItem: {
     flex: 1,
-    gap: 2,
-  },
-  metricItemCentered: {
     alignItems: "center",
+    gap: 2,
   },
   metricDivider: {
     width: 1,
@@ -88,6 +86,7 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "500",
     lineHeight: 16,
+    textAlign: "center",
   },
   actionsRow: {
     gap: 10,

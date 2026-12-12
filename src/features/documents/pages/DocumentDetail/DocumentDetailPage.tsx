@@ -192,7 +192,7 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
 
               <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
 
-              <View style={[styles.metricItem, styles.metricItemCentered]}>
+              <View style={styles.metricItem}>
                 <Text style={[styles.metricValue, { color: colors.primaryDark }]}>
                   {usablePages}
                 </Text>
@@ -201,7 +201,7 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
 
               <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />
 
-              <View style={[styles.metricItem, styles.metricItemCentered]}>
+              <View style={styles.metricItem}>
                 <Text style={[styles.metricValue, { color: colors.textSecondary }]}>
                   {skippedPages.length}
                 </Text>
