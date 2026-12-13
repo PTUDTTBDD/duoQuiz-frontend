@@ -2651,8 +2651,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Generate a quiz from READY documents (or reuse valid user cache)
-         * @description Trả 200 nếu cache hit; trả 202 (GENERATING) nếu cache miss và đẩy job vào BullMQ để FE poll GET /quizzes/{quizId}.
+         * Generate a quiz from READY documents with optional natural-language chat prompt (or reuse valid user cache)
+         * @description Trả 200 nếu cache hit; trả 202 (GENERATING) nếu cache miss và đẩy job vào BullMQ; trả 422 kèm assistantMessage & suggestions nếu customPrompt vi phạm ràng buộc hoặc không khớp nội dung PDF.
          */
         post: {
             parameters: {
@@ -2670,7 +2670,8 @@ export interface paths {
                      *         "bce9f36f-f369-49c7-88a9-91f75d66033d"
                      *       ],
                      *       "questionCount": 10,
-                     *       "difficulty": "mixed"
+                     *       "difficulty": "mixed",
+                     *       "customPrompt": "Tập trung khái niệm trọng tâm trang 1-20, nhiều câu tình huống"
                      *     }
                      */
                     "application/json": {
@@ -2685,6 +2686,7 @@ export interface paths {
                          */
                         difficulty?: "easy" | "medium" | "hard" | "mixed";
                         title?: string;
+                        customPrompt?: string;
                     };
                 };
             };
@@ -2787,6 +2789,25 @@ export interface paths {
                 };
                 /** @description Error envelope */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                422: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -2953,7 +2974,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get quiz status, metadata and active questions (without answers) */
+        /** Get quiz status, metadata, attempt history and active questions (without answers) */
         get: {
             parameters: {
                 query?: never;
@@ -2984,6 +3005,7 @@ export interface paths {
                          *           "bce9f36f-f369-49c7-88a9-91f75d66033d"
                          *         ],
                          *         "createdAt": "2026-11-23T00:00:00.000Z",
+                         *         "skippedPagesSummary": [],
                          *         "error": null
                          *       },
                          *       "questions": [
@@ -3000,17 +3022,29 @@ export interface paths {
                          *           "status": "ACTIVE",
                          *           "hasSource": true
                          *         }
-                         *       ]
+                         *       ],
+                         *       "attempts": []
                          *     }
                          */
                         "application/json": {
                             quiz: components["schemas"]["QuizSummary"] & {
+                                skippedPagesSummary?: {
+                                    /** Format: uuid */
+                                    documentId: string;
+                                    documentName: string;
+                                    pageCount: number;
+                                    skippedPages: {
+                                        page_number: number;
+                                        reason: string;
+                                    }[];
+                                }[];
                                 error: {
                                     code: string;
                                     message: string;
                                 } | null;
                             };
                             questions: components["schemas"]["QuizQuestionPublic"][];
+                            attempts?: components["schemas"]["QuizAttemptHistoryItem"][];
                         };
                     };
                 };
@@ -3211,6 +3245,116 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{attemptId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an owned attempt state (in-progress without answer leaks, or completed with full review) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    attemptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Attempt state or completed review */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            attempt: components["schemas"]["AttemptSummary"];
+                            attemptStats?: components["schemas"]["AttemptResultStats"];
+                            questions: components["schemas"]["QuizQuestionPublic"][];
+                            answers: {
+                                /** Format: uuid */
+                                questionId: string;
+                                selectedIndex: number;
+                                isCorrect?: boolean;
+                                correctIndex?: number;
+                                explanation?: string;
+                                sources?: components["schemas"]["QuestionSource"][];
+                                sourceUnavailableReason?: string | null;
+                            }[];
+                            review: components["schemas"]["AttemptReviewItem"][] | null;
+                        };
+                    };
+                };
+                /** @description Error envelope */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+                /** @description Error envelope */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3463,6 +3607,7 @@ export interface paths {
                          */
                         "application/json": {
                             attempt: components["schemas"]["AttemptSummary"];
+                            attemptStats?: components["schemas"]["AttemptResultStats"] & Record<string, never>;
                             review: components["schemas"]["AttemptReviewItem"][];
                         };
                     };
@@ -4457,6 +4602,15 @@ export interface components {
             createdAt: string;
             processedAt: string | null;
         };
+        QuizAttemptStats: {
+            completedCount: number;
+            /** Format: uuid */
+            inProgressAttemptId: string | null;
+            bestScore: number | null;
+            bestTotalQuestions: number | null;
+            bestPercent: number | null;
+            lastAttemptAt: string | null;
+        };
         QuizSummary: {
             /** Format: uuid */
             id: string;
@@ -4464,11 +4618,21 @@ export interface components {
             subjectId: string;
             title: string;
             questionCount: number;
+            difficulty?: string;
+            customPrompt?: string | null;
             /** @enum {string} */
             status: "GENERATING" | "READY" | "FAILED_LLM";
             promptVersion: string;
             documentIds: string[];
+            attemptStats?: components["schemas"]["QuizAttemptStats"];
             createdAt: string;
+        };
+        QuestionMediaAsset: {
+            imageUrl: string;
+            /** @enum {string} */
+            kind: "figure" | "table" | "formula";
+            caption: string | null;
+            pageNumber: number;
         };
         QuizQuestionPublic: {
             /** Format: uuid */
@@ -4478,6 +4642,19 @@ export interface components {
             difficulty: string;
             status?: string;
             hasSource?: boolean;
+            mediaAssets?: components["schemas"]["QuestionMediaAsset"][];
+        };
+        QuizAttemptHistoryItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            mode: "IMMEDIATE" | "REVIEW_AFTER_SUBMIT";
+            score: number | null;
+            totalQuestions: number;
+            percent: number | null;
+            startedAt: string;
+            completedAt: string | null;
+            isBestScore: boolean;
         };
         AttemptSummary: {
             /** Format: uuid */
@@ -4491,6 +4668,14 @@ export interface components {
             startedAt: string;
             completedAt: string | null;
         };
+        AttemptResultStats: {
+            bestScore: number;
+            bestTotalQuestions: number;
+            bestPercent: number;
+            previousBestScore: number | null;
+            completedAttemptCount: number;
+            isNewBestScore: boolean;
+        } | null;
         QuestionSource: {
             /** Format: uuid */
             documentId: string;
@@ -4515,6 +4700,7 @@ export interface components {
             explanation: string;
             sources: components["schemas"]["QuestionSource"][];
             sourceUnavailableReason: string | null;
+            mediaAssets?: components["schemas"]["QuestionMediaAsset"][];
         };
     };
     responses: never;
