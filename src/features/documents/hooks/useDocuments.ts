@@ -2,23 +2,39 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   deleteDocument,
   getDocument,
+  getDocumentLimits,
   getDocumentPage,
   getDocumentStatus,
   isDocumentInProgress,
   listDocuments,
   processDocument,
 } from "../api/documents.api";
+import { MAX_PDF_PAGES, MAX_PDF_SIZE_BYTES } from "@/lib/file-validation";
 
 export const DOCUMENT_POLL_INTERVAL_MS = 1500;
 
 export const documentKeys = {
   all: ["documents"] as const,
+  limits: ["documents", "limits"] as const,
   bySubject: (subjectId: string) => ["documents", "subject", subjectId] as const,
   detail: (documentId: string) => ["documents", "detail", documentId] as const,
   status: (documentId: string) => ["documents", "status", documentId] as const,
   page: (documentId: string, pageNumber: number) =>
     ["documents", "page", documentId, pageNumber] as const,
 };
+
+export function useDocumentLimitsQuery() {
+  return useQuery({
+    queryKey: documentKeys.limits,
+    queryFn: getDocumentLimits,
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    placeholderData: {
+      maxPdfPages: MAX_PDF_PAGES,
+      maxPdfSizeBytes: MAX_PDF_SIZE_BYTES,
+    },
+  });
+}
 
 export function useSubjectDocumentsQuery(subjectId: string) {
   return useQuery({

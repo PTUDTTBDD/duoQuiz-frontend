@@ -37,6 +37,10 @@ export interface paths {
                          *         "redis": "ok",
                          *         "storage": "ok",
                          *         "docling": "ok"
+                         *       },
+                         *       "limits": {
+                         *         "maxPdfPages": 250,
+                         *         "maxPdfSizeBytes": 26214400
                          *       }
                          *     }
                          */
@@ -1913,6 +1917,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get server-configured PDF upload limits (maxPdfPages & maxPdfSizeBytes) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description PDF upload limits */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "maxPdfPages": 250,
+                         *       "maxPdfSizeBytes": 26214400
+                         *     }
+                         */
+                        "application/json": components["schemas"]["DocumentLimits"];
+                    };
+                };
+                /** @description Error envelope */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "VALIDATION_ERROR",
+                         *         "message": "Dữ liệu không hợp lệ.",
+                         *         "requestId": "req_6ab97ee6-cf97-42a7-a710-b5d4262c85ba",
+                         *         "details": {}
+                         *       }
+                         *     }
+                         */
+                        "application/json": components["schemas"]["ErrorEnvelope"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{documentId}": {
         parameters: {
             query?: never;
@@ -1920,7 +1985,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Document details and skipped page list */
+        /** Document details, skipped pages, and pre-signed WebP URLs */
         get: {
             parameters: {
                 query?: never;
@@ -1959,8 +2024,12 @@ export interface paths {
                             document: components["schemas"]["Document"];
                             pages: {
                                 pageNumber: number;
+                                width?: number;
+                                height?: number;
                                 isSkipped: boolean;
                                 skipReason: string | null;
+                                imageUrl?: string;
+                                imageExpiresInSeconds?: number;
                             }[];
                         };
                     };
@@ -2156,10 +2225,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Verify uploaded object and enqueue PDF processing */
+        /** Verify uploaded object and enqueue PDF processing (supports ?force=true for re-parse) */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    force?: "true" | "false";
+                };
                 header?: never;
                 path: {
                     documentId: string;
@@ -2307,7 +2378,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Poll processing status */
+        /** Poll live processing status */
         get: {
             parameters: {
                 query?: never;
@@ -2337,19 +2408,27 @@ export interface paths {
                          *         "skippedPages": [
                          *           {
                          *             "page_number": 2,
-                         *             "reason": "LOW_TEXT_CONTENT"
+                         *             "reason": "TABLE_OF_CONTENTS"
                          *           }
                          *         ],
                          *         "error": null,
                          *         "createdAt": "2026-11-21T10:00:00.000Z",
                          *         "processedAt": null
                          *       },
-                         *       "progress": 100
+                         *       "progress": 100,
+                         *       "stage": "READY",
+                         *       "stageLabel": "Hoàn tất, sẵn sàng tạo câu hỏi bám nguồn",
+                         *       "processedPages": 3,
+                         *       "totalPages": 3
                          *     }
                          */
                         "application/json": {
                             document: components["schemas"]["Document"];
                             progress: number;
+                            stage?: string;
+                            stageLabel?: string;
+                            processedPages?: number;
+                            totalPages?: number;
                         };
                     };
                 };
@@ -4285,6 +4364,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        DocumentLimits: {
+            maxPdfPages: number;
+            maxPdfSizeBytes: number;
+        };
         HealthResponse: {
             /** @enum {string} */
             status: "ok" | "degraded";
@@ -4300,6 +4383,7 @@ export interface components {
                 /** @enum {string} */
                 docling: "ok" | "degraded" | "down";
             };
+            limits: components["schemas"]["DocumentLimits"];
         };
         PublicUser: {
             /** Format: uuid */

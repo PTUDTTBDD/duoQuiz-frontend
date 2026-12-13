@@ -33,12 +33,13 @@ import {
 } from "@/features/documents/api/documents.api";
 import {
   useDeleteDocumentMutation,
+  useDocumentLimitsQuery,
   useRetryProcessDocumentMutation,
   useSubjectDocumentsQuery,
 } from "@/features/documents/hooks/useDocuments";
 import { getSubjectById } from "@/features/subjects/api/subjects.api";
 import { SUBJECTS_QUERY_KEY } from "@/features/subjects/hooks/useSubjects";
-import { formatFileSize } from "@/lib/file-validation";
+import { formatFileSize, MAX_PDF_PAGES } from "@/lib/file-validation";
 import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./SubjectDetailPage.styles";
@@ -58,6 +59,8 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
   });
 
   const documentsQuery = useSubjectDocumentsQuery(subjectId);
+  const { data: limits } = useDocumentLimitsQuery();
+  const maxPdfPages = limits?.maxPdfPages ?? MAX_PDF_PAGES;
   const retryMutation = useRetryProcessDocumentMutation(subjectId);
   const deleteMutation = useDeleteDocumentMutation(subjectId);
 
@@ -391,7 +394,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
                   Chưa có tài liệu PDF nào
                 </Text>
                 <Text style={[styles.emptyBody, { color: colors.textSecondary }]}>
-                  Tải lên slide bài giảng PDF (tối đa 25 MB, 150 trang) để DuoQuiz tự tách trang,
+                  Tải lên slide bài giảng PDF (tối đa 25 MB, {maxPdfPages} trang) để DuoQuiz tự tách trang,
                   OCR và chuẩn bị sinh câu hỏi.
                 </Text>
                 <DuoQuizButton

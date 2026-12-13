@@ -16,7 +16,7 @@ import {
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
-import { documentKeys } from "@/features/documents/hooks/useDocuments";
+import { documentKeys, useDocumentLimitsQuery } from "@/features/documents/hooks/useDocuments";
 import {
   runSequentialPdfUploadQueue,
   type SelectedPdfAsset,
@@ -24,7 +24,7 @@ import {
   type UploadQueueItemState,
 } from "@/features/documents/services/pdf-upload.service";
 import { useSubjectsQuery } from "@/features/subjects/hooks/useSubjects";
-import { formatFileSize, validatePdfFile } from "@/lib/file-validation";
+import { formatFileSize, MAX_PDF_PAGES, validatePdfFile } from "@/lib/file-validation";
 import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./UploadPage.styles";
@@ -38,6 +38,8 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
   const { data: subjects = [] } = useSubjectsQuery();
+  const { data: limits } = useDocumentLimitsQuery();
+  const maxPdfPages = limits?.maxPdfPages ?? MAX_PDF_PAGES;
 
   const [selectedSubjectId, setSelectedSubjectId] = useState(initialSubjectId ?? "");
   const [queue, setQueue] = useState<UploadQueueItemState[]>([]);
@@ -206,7 +208,7 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
           <Text style={[styles.overline, { color: colors.primaryDark }]}>TẢI TÀI LIỆU PDF</Text>
           <Text style={[styles.title, { color: colors.textPrimary }]}>Thêm slide bài giảng</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Chọn 1 hoặc nhiều tệp PDF (tối đa 25 MB, 150 trang/tệp). Hệ thống sẽ tải trực tiếp lên
+            Chọn 1 hoặc nhiều tệp PDF (tối đa 25 MB, {maxPdfPages} trang/tệp). Hệ thống sẽ tải trực tiếp lên
             kho lưu trữ và xử lý nền tuần tự.
           </Text>
 

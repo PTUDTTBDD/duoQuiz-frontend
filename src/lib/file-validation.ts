@@ -1,4 +1,5 @@
 export const MAX_PDF_SIZE_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_PAGES = 250;
 export const DEFAULT_QUIZ_QUESTION_COUNT = 10;
 export const MIN_QUIZ_QUESTION_COUNT = 1;
 export const MAX_QUIZ_QUESTION_COUNT = 25;

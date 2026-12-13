@@ -69,6 +69,8 @@ export interface DocumentPageResponse {
   page: DocumentPageImage;
 }
 
+export type DocumentLimits = components["schemas"]["DocumentLimits"];
+
 export function isDocumentInProgress(status: DocumentStatus): boolean {
   return status === "QUEUED" || status === "PARSING";
 }
@@ -125,5 +127,9 @@ export function deleteDocument(documentId: string): Promise<void> {
   return apiRequest<void>(`/documents/${encodeURIComponent(documentId)}`, {
     method: "DELETE",
   });
+}
+
+export function getDocumentLimits(): Promise<DocumentLimits> {
+  return apiRequest<DocumentLimits>("/documents/limits");
 }
 
