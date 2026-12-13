@@ -69,6 +69,44 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 10,
   },
+  sourceBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+  },
+  sourceBannerTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  sourceBannerTitle: {
+    fontSize: 12.5,
+    fontWeight: "700",
+  },
+  sourceBannerSub: {
+    fontSize: 11.5,
+  },
+  sourceToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  sourceToggleText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  svgOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
   viewport: {
     flex: 1,
     overflow: "hidden",

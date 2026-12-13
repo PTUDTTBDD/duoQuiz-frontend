@@ -17,15 +17,19 @@ import { StandaloneBottomNav } from "@/components/ui/DuoQuizBottomNav/DuoQuizBot
 import {
   AlertTriangle,
   ArrowLeft,
+  ChevronRight,
   Clock,
   FileCheck2,
   FileText,
+  ListChecks,
   Sparkles,
   Trash2,
+  Trophy,
   Upload,
 } from "@/components/ui/Icons/LucideIcons";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
+import { formatQuizAchievementSummary } from "@/features/quizzes/utils/attempt-format";
 import {
   isDocumentDraftUpload,
   isDocumentInProgress,
@@ -37,6 +41,7 @@ import {
   useRetryProcessDocumentMutation,
   useSubjectDocumentsQuery,
 } from "@/features/documents/hooks/useDocuments";
+import { useQuizzesListQuery } from "@/features/quizzes/hooks/useQuizzes";
 import { getSubjectById } from "@/features/subjects/api/subjects.api";
 import { SUBJECTS_QUERY_KEY } from "@/features/subjects/hooks/useSubjects";
 import { formatFileSize, MAX_PDF_PAGES } from "@/lib/file-validation";
@@ -59,6 +64,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
   });
 
   const documentsQuery = useSubjectDocumentsQuery(subjectId);
+  const quizzesQuery = useQuizzesListQuery(subjectId);
   const { data: limits } = useDocumentLimitsQuery();
   const maxPdfPages = limits?.maxPdfPages ?? MAX_PDF_PAGES;
   const retryMutation = useRetryProcessDocumentMutation(subjectId);
@@ -69,6 +75,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
 
   const subject = subjectQuery.data;
   const documents = documentsQuery.data ?? [];
+  const quizzes = quizzesQuery.data ?? [];
   const readyCount = documents.filter((d) => d.status === "READY").length;
   const processingCount = documents.filter((d) => isDocumentInProgress(d.status)).length;
 
@@ -280,7 +287,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
         ) : null}
 
         <View style={[styles.metricsStrip, { borderTopColor: colors.border }]}>
-          <View style={styles.metricItem}>
+          <View style={[styles.metricItem, styles.metricItemCentered]}>
             <Text style={[styles.metricValue, { color: colors.textPrimary }]}>
               {documents.length}
             </Text>
@@ -374,13 +381,96 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl
-                refreshing={documentsQuery.isRefetching}
+                refreshing={documentsQuery.isRefetching || quizzesQuery.isRefetching}
                 onRefresh={() => {
                   void subjectQuery.refetch();
                   void documentsQuery.refetch();
+                  void quizzesQuery.refetch();
                 }}
                 tintColor={colors.primary}
               />
+            }
+            ListFooterComponent={
+              quizzes.length > 0 ? (
+                <View style={styles.quizzesSection}>
+                  <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+                    BỘ QUIZ ĐÃ TẠO ({quizzes.length})
+                  </Text>
+                  {quizzes.map((quiz) => {
+                    const isReadyQuiz = quiz.status === "READY";
+                    const isFailedQuiz = quiz.status === "FAILED_LLM";
+                    const hasBest = (quiz.attemptStats?.completedCount ?? 0) > 0;
+                    return (
+                      <Pressable
+                        key={quiz.id}
+                        accessibilityRole="button"
+                        onPress={() => router.push(`/quizzes/${quiz.id}` as Href)}
+                        style={[
+                          styles.quizCard,
+                          {
+                            backgroundColor: colors.surface,
+                            borderColor: isFailedQuiz ? colors.error : colors.border,
+                          },
+                        ]}
+                      >
+                        <View
+                          style={[
+                            styles.docIconWrap,
+                            {
+                              backgroundColor: colors.primaryTintSurface,
+                              borderColor: colors.border,
+                            },
+                          ]}
+                        >
+                          <ListChecks
+                            size={19}
+                            strokeWidth={2}
+                            color={isFailedQuiz ? colors.error : colors.primaryDark}
+                          />
+                        </View>
+                        <View style={styles.quizBody}>
+                          <Text
+                            style={[styles.docTitle, { color: colors.textPrimary }]}
+                            numberOfLines={2}
+                          >
+                            {quiz.title}
+                          </Text>
+                          <Text style={[styles.docMeta, { color: colors.textMuted }]}>
+                            {quiz.questionCount} câu ·{" "}
+                            {isReadyQuiz
+                              ? "Sẵn sàng làm bài"
+                              : isFailedQuiz
+                                ? "Tạo thất bại"
+                                : "Đang tạo câu hỏi..."}
+                          </Text>
+                          {isReadyQuiz ? (
+                            <View style={styles.quizAchievementRow}>
+                              {hasBest ? (
+                                <Trophy size={13} strokeWidth={2.2} color={colors.primaryDark} />
+                              ) : null}
+                              <Text
+                                style={[
+                                  styles.quizAchievementText,
+                                  {
+                                    color:
+                                      hasBest || quiz.attemptStats?.inProgressAttemptId
+                                        ? colors.primaryDark
+                                        : colors.textMuted,
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {formatQuizAchievementSummary(quiz.attemptStats)}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <ChevronRight size={18} strokeWidth={2} color={colors.textMuted} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : undefined
             }
             ListEmptyComponent={
               <View

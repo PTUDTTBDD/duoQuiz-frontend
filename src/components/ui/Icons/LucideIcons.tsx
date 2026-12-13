@@ -345,3 +345,92 @@ export function FileCheck2(props: LucideIconProps) {
   );
 }
 
+export function Flag(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+      <Line x1="4" x2="4" y1="22" y2="15" />
+    </IconBase>
+  );
+}
+
+export function MessageSquare(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </IconBase>
+  );
+}
+
+export function Minus(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M5 12h14" />
+    </IconBase>
+  );
+}
+
+export function Send(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z" />
+      <Path d="m21.854 2.147-10.94 10.939" />
+    </IconBase>
+  );
+}
+
+export function XCircle(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="12" cy="12" r="10" />
+      <Path d="m15 9-6 6" />
+      <Path d="m9 9 6 6" />
+    </IconBase>
+  );
+}
+
+export function ZoomIn(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Circle cx="11" cy="11" r="8" />
+      <Line x1="21" x2="16.65" y1="21" y2="16.65" />
+      <Line x1="11" x2="11" y1="8" y2="14" />
+      <Line x1="8" x2="14" y1="11" y2="11" />
+    </IconBase>
+  );
+}
+
+export function Maximize2(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Polyline points="15 3 21 3 21 9" />
+      <Polyline points="9 21 3 21 3 15" />
+      <Line x1="21" x2="14" y1="3" y2="10" />
+      <Line x1="3" x2="10" y1="21" y2="14" />
+    </IconBase>
+  );
+}
+
+export function Trophy(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+      <Path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+      <Path d="M4 22h16" />
+      <Path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+      <Path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+      <Path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+    </IconBase>
+  );
+}
+
+export function History(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+      <Path d="M3 3v5h5" />
+      <Path d="M12 7v5l4 2" />
+    </IconBase>
+  );
+}
+

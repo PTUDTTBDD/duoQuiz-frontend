@@ -1,16 +1,560 @@
-import { View } from "react-native";
-import { ScreenPlaceholder } from "@/components/ui/ScreenPlaceholder/ScreenPlaceholder";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter, type Href } from "expo-router";
+import { ApiClientError } from "@/api/client";
+import { BottomSheetModal } from "@/components/ui/BottomSheetModal/BottomSheetModal";
+import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  XCircle,
+} from "@/components/ui/Icons/LucideIcons";
+import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
+import { QuestionMediaGallery } from "@/components/ui/QuestionMediaGallery/QuestionMediaGallery";
+import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
+import { RichMathText } from "@/components/ui/RichMathText/RichMathText";
+import type { RecordedAttemptAnswer } from "@/features/quizzes/api/quizzes.api";
+import {
+  useAttemptQuery,
+  useCompleteAttemptMutation,
+  useSubmitAnswerMutation,
+} from "@/features/quizzes/hooks/useQuizzes";
+import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./QuizSessionPage.styles";
 
-export function QuizSessionPage({ quizId }: { quizId: string }) {
-  return (
-    <View style={styles.wrapper}>
-      <ScreenPlaceholder
-        title="Làm bài Quiz"
-        description="Trả lời câu hỏi trắc nghiệm 4 lựa chọn theo chế độ đã chọn."
-        meta={`quizId: ${quizId}`}
-      />
-    </View>
-  );
+interface QuizSessionPageProps {
+  quizId: string;
+  attemptId: string;
+  timerMinutes?: number;
 }
 
+const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
+
+function formatCountdown(totalSeconds: number): string {
+  const clamped = Math.max(0, totalSeconds);
+  const mins = Math.floor(clamped / 60);
+  const secs = clamped % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSessionPageProps) {
+  const router = useRouter();
+  const { colors } = useAppTheme();
+
+  const attemptQuery = useAttemptQuery(attemptId);
+  const submitMutation = useSubmitAnswerMutation(attemptId);
+  const completeMutation = useCompleteAttemptMutation(attemptId);
+
+  const attempt = attemptQuery.data?.attempt;
+  const questions = useMemo(() => attemptQuery.data?.questions ?? [], [attemptQuery.data?.questions]);
+
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answersByQuestion, setAnswersByQuestion] = useState<
+    Record<string, RecordedAttemptAnswer>
+  >({});
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [exitModalVisible, setExitModalVisible] = useState(false);
+  const [submitModalVisible, setSubmitModalVisible] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(
+    timerMinutes >= 5 ? timerMinutes * 60 : null
+  );
+  const autoSubmittedRef = useRef(false);
+
+  // Sync recorded answers if user reloads an in-progress attempt
+  useEffect(() => {
+    const serverAnswers = attemptQuery.data?.answers;
+    if (!serverAnswers || serverAnswers.length === 0) return;
+    setAnswersByQuestion((prev) => {
+      const next = { ...prev };
+      for (const ans of serverAnswers) {
+        if (!next[ans.questionId]) {
+          next[ans.questionId] = ans;
+        }
+      }
+      return next;
+    });
+  }, [attemptQuery.data?.answers]);
+
+  // Redirect straight to result if attempt was already completed
+  useEffect(() => {
+    if (attempt?.completedAt) {
+      router.replace({
+        pathname: "/quizzes/[quizId]/result",
+        params: { quizId, attemptId },
+      } as Href);
+    }
+  }, [attempt?.completedAt, attemptId, quizId, router]);
+
+  const handleCompleteAttempt = useCallback(async () => {
+    if (completeMutation.isPending) return;
+    setActionError(null);
+    setSubmitModalVisible(false);
+    try {
+      await completeMutation.mutateAsync();
+      router.replace({
+        pathname: "/quizzes/[quizId]/result",
+        params: { quizId, attemptId },
+      } as Href);
+    } catch (err) {
+      setActionError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Không thể nộp bài lúc này. Vui lòng thử lại."
+      );
+    }
+  }, [attemptId, completeMutation, quizId, router]);
+
+  // Optional countdown timer for REVIEW_AFTER_SUBMIT test mode
+  useEffect(() => {
+    if (
+      !attempt ||
+      attempt.mode !== "REVIEW_AFTER_SUBMIT" ||
+      attempt.completedAt ||
+      remainingSeconds === null
+    ) {
+      return;
+    }
+
+    if (remainingSeconds <= 0) {
+      if (!autoSubmittedRef.current) {
+        autoSubmittedRef.current = true;
+        void handleCompleteAttempt();
+      }
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setRemainingSeconds((prev) => (prev === null ? null : Math.max(0, prev - 1)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [attempt, handleCompleteAttempt, remainingSeconds]);
+
+  const currentQuestion = questions[currentIndex];
+  const currentAnswer = currentQuestion ? answersByQuestion[currentQuestion.id] : undefined;
+  const answeredCount = Object.keys(answersByQuestion).length;
+  const isImmediate = attempt?.mode === "IMMEDIATE";
+  const isLastQuestion = currentIndex === questions.length - 1;
+
+  const handleSelectOption = async (optionIndex: number) => {
+    if (!currentQuestion || !attempt || submitMutation.isPending) return;
+    const existingAnswer = answersByQuestion[currentQuestion.id];
+    // Mode 1 (IMMEDIATE) locks answer once revealed; Mode 2 (REVIEW_AFTER_SUBMIT) allows changing choice until submit
+    if (isImmediate && existingAnswer) return;
+    if (!isImmediate && existingAnswer?.selectedIndex === optionIndex) return;
+
+    setActionError(null);
+    try {
+      const res = await submitMutation.mutateAsync({
+        questionId: currentQuestion.id,
+        selectedIndex: optionIndex,
+      });
+
+      setAnswersByQuestion((prev) => ({
+        ...prev,
+        [currentQuestion.id]: {
+          questionId: res.questionId,
+          selectedIndex: res.selectedIndex,
+          isCorrect: res.isCorrect,
+          correctIndex: res.correctIndex,
+          explanation: res.explanation,
+          sources: res.sources,
+          sourceUnavailableReason: res.sourceUnavailableReason,
+        },
+      }));
+    } catch (err) {
+      setActionError(
+        err instanceof ApiClientError
+          ? err.message
+          : "Không thể ghi nhận câu trả lời. Vui lòng thử lại."
+      );
+    }
+  };
+
+  if (attemptQuery.isLoading) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+        <View style={styles.centerLoader}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <Text style={[styles.metaText, { color: colors.textSecondary }]}>
+            Đang tải đề bài...
+          </Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (attemptQuery.error || !attempt || !currentQuestion) {
+    return (
+      <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+        <View style={styles.centerLoader}>
+          <InfoCallout
+            tone="error"
+            title="Không tải được phiên làm bài"
+            body={
+              attemptQuery.error instanceof ApiClientError
+                ? attemptQuery.error.message
+                : "Phiên làm bài không tồn tại hoặc chưa được khởi tạo."
+            }
+            style={styles.callout}
+          />
+          <DuoQuizButton
+            label="Quay về bộ quiz"
+            variant="primary"
+            onPress={() => router.replace(`/quizzes/${quizId}` as Href)}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  const progressRatio = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0;
+  const lowTime = remainingSeconds !== null && remainingSeconds <= 60;
+
+  return (
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setExitModalVisible(true)}
+          style={styles.exitButton}
+        >
+          <ArrowLeft size={19} strokeWidth={2} color={colors.primaryDark} />
+          <Text style={[styles.exitLabel, { color: colors.primaryDark }]}>Thoát</Text>
+        </Pressable>
+
+        <Text style={[styles.counterText, { color: colors.textPrimary }]}>
+          Câu {currentIndex + 1} / {questions.length}
+        </Text>
+
+        {!isImmediate && remainingSeconds !== null ? (
+          <View
+            style={[
+              styles.timerPill,
+              {
+                backgroundColor: lowTime ? colors.errorSoft : colors.primaryTintSurface,
+                borderColor: lowTime ? colors.error : colors.border,
+              },
+            ]}
+          >
+            <Clock
+              size={14}
+              strokeWidth={2}
+              color={lowTime ? colors.error : colors.primaryDark}
+            />
+            <Text
+              style={[
+                styles.timerText,
+                { color: lowTime ? colors.error : colors.primaryDark },
+              ]}
+            >
+              {formatCountdown(remainingSeconds)}
+            </Text>
+          </View>
+        ) : (
+          <Text style={[styles.modeTag, { color: colors.textMuted }]}>
+            {answeredCount}/{questions.length} đã trả lời
+          </Text>
+        )}
+      </View>
+
+      <View style={[styles.progressTrack, { backgroundColor: colors.primarySoft }]}>
+        <View
+          style={[
+            styles.progressFill,
+            { backgroundColor: colors.primary, width: `${progressRatio}%` },
+          ]}
+        />
+      </View>
+
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <ResponsiveContainer variant="content">
+          {actionError ? (
+            <InfoCallout tone="error" body={actionError} style={styles.callout} />
+          ) : null}
+
+          <View
+            style={[
+              styles.questionCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            <View style={styles.questionMetaRow}>
+              <Text style={[styles.questionBadge, { color: colors.primaryDark }]}>
+                CÂU {currentIndex + 1} ·{" "}
+                {currentQuestion.difficulty === "easy"
+                  ? "DỄ"
+                  : currentQuestion.difficulty === "hard"
+                    ? "KHÓ"
+                    : "TRUNG BÌNH"}
+              </Text>
+              <Text style={[styles.modeTag, { color: colors.textMuted }]}>
+                {isImmediate ? "Hiển thị đáp án ngay" : "Review cuối bài"}
+              </Text>
+            </View>
+
+            <RichMathText
+              content={currentQuestion.questionText}
+              textStyle={styles.questionTextStyle}
+            />
+
+            <QuestionMediaGallery assets={currentQuestion.mediaAssets} />
+          </View>
+
+          <View style={styles.optionsList}>
+            {currentQuestion.options.map((optionText, idx) => {
+              const isSelected = currentAnswer?.selectedIndex === idx;
+              const revealed = isImmediate && Boolean(currentAnswer);
+              const isCorrectOption = revealed && currentAnswer?.correctIndex === idx;
+              const isWrongSelected = revealed && isSelected && currentAnswer?.isCorrect === false;
+
+              let borderColor = colors.border;
+              let backgroundColor = colors.surface;
+              let letterBg = colors.canvas;
+              let letterColor = colors.textPrimary;
+
+              if (isCorrectOption) {
+                borderColor = colors.success;
+                backgroundColor = colors.successSoft;
+                letterBg = colors.success;
+                letterColor = colors.onPrimary;
+              } else if (isWrongSelected) {
+                borderColor = colors.error;
+                backgroundColor = colors.errorSoft;
+                letterBg = colors.error;
+                letterColor = colors.onPrimary;
+              } else if (isSelected) {
+                borderColor = colors.primary;
+                backgroundColor = colors.primaryTintSurface;
+                letterBg = colors.primary;
+                letterColor = colors.onPrimary;
+              }
+
+              return (
+                <Pressable
+                  key={`${currentQuestion.id}-opt-${idx}`}
+                  accessibilityRole="button"
+                  disabled={submitMutation.isPending || (isImmediate && Boolean(currentAnswer))}
+                  onPress={() => {
+                    void handleSelectOption(idx);
+                  }}
+                  style={[styles.optionCard, { backgroundColor, borderColor }]}
+                >
+                  <View
+                    style={[
+                      styles.optionLetterBox,
+                      { backgroundColor: letterBg, borderColor },
+                    ]}
+                  >
+                    <Text style={[styles.optionLetter, { color: letterColor }]}>
+                      {OPTION_LETTERS[idx]}
+                    </Text>
+                  </View>
+                  <View style={styles.optionBody}>
+                    <RichMathText
+                      content={optionText}
+                      textStyle={styles.optionTextStyle}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {isImmediate && currentAnswer ? (
+            <View
+              style={[
+                styles.feedbackCard,
+                {
+                  backgroundColor: currentAnswer.isCorrect
+                    ? colors.successSoft
+                    : colors.errorSoft,
+                  borderColor: currentAnswer.isCorrect ? colors.success : colors.error,
+                },
+              ]}
+            >
+              <View style={styles.feedbackHeader}>
+                {currentAnswer.isCorrect ? (
+                  <CheckCircle2 size={20} strokeWidth={2.2} color={colors.success} />
+                ) : (
+                  <XCircle size={20} strokeWidth={2.2} color={colors.error} />
+                )}
+                <Text
+                  style={[
+                    styles.feedbackTitle,
+                    {
+                      color: currentAnswer.isCorrect ? colors.success : colors.error,
+                    },
+                  ]}
+                >
+                  {currentAnswer.isCorrect
+                    ? "Chính xác!"
+                    : `Chưa đúng · Đáp án đúng là ${OPTION_LETTERS[currentAnswer.correctIndex ?? 0]}`}
+                </Text>
+              </View>
+
+              {currentAnswer.explanation ? (
+                <RichMathText
+                  content={currentAnswer.explanation}
+                  color={colors.textPrimary}
+                />
+              ) : null}
+
+              <Text style={[styles.feedbackHint, { color: colors.textSecondary }]}>
+                {currentAnswer.isCorrect
+                  ? "Bạn có thể đối chiếu slide nguồn cho câu này ở màn hình Review cuối bài."
+                  : "Câu trả lời sai này sẽ tự động được đưa vào Hộp 1 Leitner sau khi bạn hoàn thành bài."}
+              </Text>
+            </View>
+          ) : null}
+
+          {!isImmediate && questions.length > 1 ? (
+            <View style={styles.navStrip}>
+              {questions.map((q, idx) => {
+                const isCurrent = idx === currentIndex;
+                const isDone = Boolean(answersByQuestion[q.id]);
+                return (
+                  <Pressable
+                    key={q.id}
+                    accessibilityRole="button"
+                    onPress={() => setCurrentIndex(idx)}
+                    style={[
+                      styles.navDot,
+                      {
+                        backgroundColor: isCurrent
+                          ? colors.primary
+                          : isDone
+                            ? colors.primarySoft
+                            : colors.surface,
+                        borderColor: isCurrent || isDone ? colors.primary : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.navDotText,
+                        {
+                          color: isCurrent
+                            ? colors.onPrimary
+                            : isDone
+                              ? colors.primaryDark
+                              : colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {idx + 1}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+        </ResponsiveContainer>
+      </ScrollView>
+
+      <View
+        style={[
+          styles.footerBar,
+          { backgroundColor: colors.surface, borderTopColor: colors.border },
+        ]}
+      >
+        <ResponsiveContainer variant="content">
+          <View style={styles.footerButtonsRow}>
+            {!isImmediate && currentIndex > 0 ? (
+              <DuoQuizButton
+                label="Câu trước"
+                variant="secondary"
+                onPress={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                style={styles.footerBtnFlex}
+              />
+            ) : null}
+
+            {!isLastQuestion ? (
+              <DuoQuizButton
+                label={isImmediate ? "Câu tiếp theo →" : "Tiếp tục →"}
+                variant="primary"
+                disabled={isImmediate && !currentAnswer}
+                onPress={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+                style={styles.footerBtnFlex}
+              />
+            ) : (
+              <DuoQuizButton
+                label={isImmediate ? "Hoàn thành & Xem kết quả" : "Nộp bài"}
+                variant="primary"
+                loading={completeMutation.isPending}
+                disabled={isImmediate && !currentAnswer}
+                onPress={() => {
+                  if (answeredCount < questions.length) {
+                    setSubmitModalVisible(true);
+                  } else {
+                    void handleCompleteAttempt();
+                  }
+                }}
+                style={styles.footerBtnFlex}
+              />
+            )}
+          </View>
+        </ResponsiveContainer>
+      </View>
+
+      <BottomSheetModal
+        visible={exitModalVisible}
+        onClose={() => setExitModalVisible(false)}
+        title="Rời phiên làm bài?"
+        subtitle="Các câu bạn đã chọn vẫn được lưu tạm, nhưng bài chưa được tính điểm cho tới khi bạn nộp bài."
+      >
+        <View style={styles.sheetRow}>
+          <DuoQuizButton
+            label="Tiếp tục làm"
+            variant="secondary"
+            onPress={() => setExitModalVisible(false)}
+            style={styles.sheetFlex}
+          />
+          <DuoQuizButton
+            label="Thoát ra"
+            variant="danger"
+            onPress={() => {
+              setExitModalVisible(false);
+              router.replace(`/quizzes/${quizId}` as Href);
+            }}
+            style={styles.sheetFlex}
+          />
+        </View>
+      </BottomSheetModal>
+
+      <BottomSheetModal
+        visible={submitModalVisible}
+        onClose={() => setSubmitModalVisible(false)}
+        title="Xác nhận nộp bài?"
+        subtitle={`Bạn đã trả lời ${answeredCount}/${questions.length} câu. Các câu chưa chọn sẽ được tính là sai và đưa vào lịch ôn Leitner.`}
+      >
+        <View style={styles.sheetRow}>
+          <DuoQuizButton
+            label="Làm thêm"
+            variant="secondary"
+            onPress={() => setSubmitModalVisible(false)}
+            style={styles.sheetFlex}
+          />
+          <DuoQuizButton
+            label="Nộp bài ngay"
+            variant="primary"
+            loading={completeMutation.isPending}
+            onPress={() => {
+              void handleCompleteAttempt();
+            }}
+            style={styles.sheetFlex}
+          />
+        </View>
+      </BottomSheetModal>
+    </SafeAreaView>
+  );
+}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Linking, Pressable, Switch, Text, View } from "react-native";
+import { Linking, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
@@ -16,6 +16,7 @@ import { ApiClientError } from "@/api/client";
 import { BottomSheetModal } from "@/components/ui/BottomSheetModal/BottomSheetModal";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
 import { DuoQuizInput } from "@/components/ui/DuoQuizInput/DuoQuizInput";
+import { DuoQuizSwitch } from "@/components/ui/DuoQuizSwitch/DuoQuizSwitch";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
@@ -560,11 +561,10 @@ export function ProfilePage() {
               Nhắc bạn quay lại ôn câu hỏi đến hạn theo hộp Leitner.
             </Text>
           </View>
-          <Switch
+          <DuoQuizSwitch
             value={reminderEnabled}
             onValueChange={setReminderEnabled}
-            trackColor={{ false: colors.border, true: colors.primary }}
-            thumbColor={colors.onPrimary}
+            accessibilityLabel="Bật nhắc ôn tập"
           />
         </View>
       </View>
