@@ -60,6 +60,7 @@ export const styles = StyleSheet.create({
   },
   metricItem: {
     flex: 1,
+    alignItems: "center",
     gap: 2,
   },
   metricItemCentered: {
@@ -73,11 +74,13 @@ export const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "700",
     lineHeight: 22,
+    textAlign: "center",
   },
   metricLabel: {
     fontSize: 12,
     fontWeight: "500",
     lineHeight: 16,
+    textAlign: "center",
   },
   actionsRow: {
     flexDirection: "row",
@@ -194,5 +197,32 @@ export const styles = StyleSheet.create({
   },
   sheetError: {
     marginBottom: 12,
+  },
+  quizzesSection: {
+    marginTop: 18,
+  },
+  quizCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 10,
+  },
+  quizBody: {
+    flex: 1,
+    gap: 3,
+  },
+  quizAchievementRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
+  },
+  quizAchievementText: {
+    fontSize: 12,
+    fontWeight: "600",
+    flexShrink: 1,
   },
 });

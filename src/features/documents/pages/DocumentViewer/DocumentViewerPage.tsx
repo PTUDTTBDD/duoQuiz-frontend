@@ -29,9 +29,10 @@ import Animated, {
   withSpring,
   withTiming,
 } from "react-native-reanimated";
+import Svg, { Rect } from "react-native-svg";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
-import { ArrowLeft } from "@/components/ui/Icons/LucideIcons";
+import { ArrowLeft, Maximize2, ZoomIn } from "@/components/ui/Icons/LucideIcons";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import {
   getDocumentPage,
@@ -45,11 +46,13 @@ import {
 import {
   clampPanOffset,
   clampZoom,
+  computeBboxAutoZoomTransform,
   computeFittedPageSize,
   DOUBLE_TAP_ZOOM,
   MAX_VIEWER_ZOOM,
   MIN_VIEWER_ZOOM,
   resolveSwipeDirection,
+  type NormalizedBBox,
 } from "@/features/documents/utils/viewer-gestures";
 import { formatSkipReason } from "@/lib/file-validation";
 import { safeGoBack } from "@/lib/navigation";
@@ -64,11 +67,18 @@ import {
 interface DocumentViewerPageProps {
   documentId: string;
   initialPage: number;
+  highlightBbox?: NormalizedBBox | null;
+  sourceLabel?: string;
 }
 
 const SWIPE_COMMIT_DURATION_MS = 220;
 
-export function DocumentViewerPage({ documentId, initialPage }: DocumentViewerPageProps) {
+export function DocumentViewerPage({
+  documentId,
+  initialPage,
+  highlightBbox = null,
+  sourceLabel,
+}: DocumentViewerPageProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const insets = useSafeAreaInsets();
@@ -82,12 +92,14 @@ export function DocumentViewerPage({ documentId, initialPage }: DocumentViewerPa
   const [viewport, setViewport] = useState({ width: 360, height: 520 });
 
   const pageListRef = useRef<FlatList<DocumentPageSummary> | null>(null);
+  const autoZoomAppliedRef = useRef(false);
 
   useEffect(() => {
     setCurrentPage(initialPage > 0 ? initialPage : 1);
     setFallbackPageActive(false);
     setImageError(false);
-  }, [initialPage]);
+    autoZoomAppliedRef.current = false;
+  }, [initialPage, highlightBbox]);
 
   const detailQuery = useDocumentDetailQuery(documentId);
   const detailPages = detailQuery.data?.pages;
@@ -253,6 +265,63 @@ export function DocumentViewerPage({ documentId, initialPage }: DocumentViewerPa
     swipeOffsetX.value = withTiming(0, { duration: 150 });
     setZoomPercent(100);
   }, [savedScale, savedTranslateX, savedTranslateY, scale, swipeOffsetX, translateX, translateY]);
+
+  const showSourceBbox = Boolean(highlightBbox) && currentPage === initialPage;
+
+  const zoomToBboxAnimated = useCallback(() => {
+    if (!highlightBbox) return;
+    const tf = computeBboxAutoZoomTransform(
+      highlightBbox,
+      fittedSize.width,
+      fittedSize.height,
+      innerWidth,
+      innerHeight
+    );
+    scale.value = withTiming(tf.scale, { duration: 280 });
+    savedScale.value = tf.scale;
+    translateX.value = withTiming(tf.translateX, { duration: 280 });
+    translateY.value = withTiming(tf.translateY, { duration: 280 });
+    savedTranslateX.value = tf.translateX;
+    savedTranslateY.value = tf.translateY;
+    setZoomPercent(Math.round(tf.scale * 100));
+  }, [
+    fittedSize.height,
+    fittedSize.width,
+    highlightBbox,
+    innerHeight,
+    innerWidth,
+    savedScale,
+    savedTranslateX,
+    savedTranslateY,
+    scale,
+    translateX,
+    translateY,
+  ]);
+
+  useEffect(() => {
+    if (
+      !showSourceBbox ||
+      !activeImageUrl ||
+      imageLoading ||
+      autoZoomAppliedRef.current ||
+      viewport.width <= 0 ||
+      viewport.height <= 0
+    ) {
+      return;
+    }
+    autoZoomAppliedRef.current = true;
+    const timer = setTimeout(() => {
+      zoomToBboxAnimated();
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [
+    activeImageUrl,
+    imageLoading,
+    showSourceBbox,
+    viewport.height,
+    viewport.width,
+    zoomToBboxAnimated,
+  ]);
 
   const commitPageChange = useCallback(
     (targetPage: number) => {
@@ -700,6 +769,50 @@ export function DocumentViewerPage({ documentId, initialPage }: DocumentViewerPa
         </View>
       </View>
 
+      {sourceLabel || showSourceBbox ? (
+        <View
+          style={[
+            styles.sourceBanner,
+            { backgroundColor: colors.primaryTintSurface, borderBottomColor: colors.border },
+          ]}
+        >
+          <View style={styles.sourceBannerTextWrap}>
+            <Text
+              style={[styles.sourceBannerTitle, { color: colors.primaryDark }]}
+              numberOfLines={1}
+            >
+              {sourceLabel || `Đoạn nguồn · Trang ${initialPage}`}
+            </Text>
+            <Text style={[styles.sourceBannerSub, { color: colors.textMuted }]} numberOfLines={1}>
+              {showSourceBbox
+                ? "Đoạn liên quan đã được đóng khung màu vàng — có thể thu nhỏ hoặc vuốt xem trang kề."
+                : highlightBbox
+                  ? `Đang xem trang lân cận (nguồn gốc ở Trang ${initialPage}).`
+                  : "Không có tọa độ đoạn cụ thể — đang hiển thị toàn trang nguồn."}
+            </Text>
+          </View>
+          {showSourceBbox ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={zoomPercent > 110 ? resetZoomAnimated : zoomToBboxAnimated}
+              style={[
+                styles.sourceToggleBtn,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              {zoomPercent > 110 ? (
+                <Maximize2 size={14} strokeWidth={2} color={colors.primaryDark} />
+              ) : (
+                <ZoomIn size={14} strokeWidth={2} color={colors.primaryDark} />
+              )}
+              <Text style={[styles.sourceToggleText, { color: colors.primaryDark }]}>
+                {zoomPercent > 110 ? "Toàn trang" : "Phóng to nguồn"}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
       {activeIsSkipped ? (
         <View style={styles.skippedBannerWrap}>
           <InfoCallout
@@ -842,6 +955,32 @@ export function DocumentViewerPage({ documentId, initialPage }: DocumentViewerPa
                       }}
                       style={{ width: fittedSize.width, height: fittedSize.height }}
                     />
+                    {showSourceBbox && highlightBbox ? (
+                      <Svg
+                        pointerEvents="none"
+                        width={fittedSize.width}
+                        height={fittedSize.height}
+                        style={styles.svgOverlay}
+                      >
+                        <Rect
+                          x={Math.max(0, highlightBbox.x * fittedSize.width - 4)}
+                          y={Math.max(0, highlightBbox.y * fittedSize.height - 4)}
+                          width={Math.min(
+                            fittedSize.width,
+                            highlightBbox.width * fittedSize.width + 8
+                          )}
+                          height={Math.min(
+                            fittedSize.height,
+                            highlightBbox.height * fittedSize.height + 8
+                          )}
+                          rx={6}
+                          ry={6}
+                          fill={colors.highlightFill}
+                          stroke={colors.highlightStroke}
+                          strokeWidth={2.5}
+                        />
+                      </Svg>
+                    ) : null}
                     {imageLoading ? (
                       <View style={styles.overlayLoader}>
                         <ActivityIndicator size="large" color={colors.primary} />
