@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
-import { parseRichMathBlocks } from "./math-parser";
+import { MathNodesView, renderWrappableMathNodes } from "./MathNodeView";
+import { parseRichMathBlocks, type InlineSegment, type MathInlinePart } from "./math-parser";
 import { styles } from "./RichMathText.styles";
 
 export interface RichMathTextProps {
@@ -9,6 +10,131 @@ export interface RichMathTextProps {
   textStyle?: StyleProp<TextStyle>;
   containerStyle?: StyleProp<ViewStyle>;
   color?: string;
+}
+
+function renderMathParts(parts: MathInlinePart[], mathColor: string, keyPrefix: string) {
+  return parts.map((part, pIdx) => {
+    if (part.kind === "sup") {
+      return (
+        <Text key={`${keyPrefix}-sup-${pIdx}`} style={[styles.mathSup, { color: mathColor }]}>
+          {part.value}
+        </Text>
+      );
+    }
+    if (part.kind === "sub") {
+      return (
+        <Text key={`${keyPrefix}-sub-${pIdx}`} style={[styles.mathSub, { color: mathColor }]}>
+          {part.value}
+        </Text>
+      );
+    }
+    return <Text key={`${keyPrefix}-txt-${pIdx}`}>{part.value}</Text>;
+  });
+}
+
+function renderFlowParagraph(
+  segments: InlineSegment[],
+  baseTextColor: string,
+  primaryDark: string,
+  primaryTintSurface: string,
+  textStyle: StyleProp<TextStyle>,
+  blockIdx: number,
+) {
+  const items: ReactNode[] = [];
+
+  segments.forEach((seg, sIdx) => {
+    if (seg.type === "inline_math") {
+      if (seg.has2DStructure) {
+        items.push(
+          ...renderWrappableMathNodes(seg.nodes, primaryDark, "inline", `fm-${blockIdx}-${sIdx}`),
+        );
+      } else {
+        items.push(
+          <Text
+            key={`fms-${blockIdx}-${sIdx}`}
+            style={[styles.inlineMath, { color: primaryDark }]}
+          >
+            {seg.parts.length > 0
+              ? renderMathParts(seg.parts, primaryDark, `fmp-${blockIdx}-${sIdx}`)
+              : seg.formatted}
+          </Text>,
+        );
+      }
+      return;
+    }
+
+    if (seg.type === "inline_code") {
+      items.push(
+        <Text
+          key={`fc-${blockIdx}-${sIdx}`}
+          style={[
+            styles.inlineCode,
+            { color: primaryDark, backgroundColor: primaryTintSurface },
+          ]}
+        >
+          {` ${seg.value} `}
+        </Text>,
+      );
+      return;
+    }
+
+    if (seg.type === "bold") {
+      const words = seg.value.split(/(\s+)/).filter((w) => w.length > 0);
+      words.forEach((word, wIdx) => {
+        if (/^\s+$/.test(word)) {
+          items.push(
+            <Text key={`fbs-${blockIdx}-${sIdx}-${wIdx}`} style={[styles.paragraph, textStyle]}>
+              {" "}
+            </Text>,
+          );
+        } else {
+          items.push(
+            <Text
+              key={`fb-${blockIdx}-${sIdx}-${wIdx}`}
+              style={[styles.paragraph, styles.bold, { color: baseTextColor }, textStyle]}
+            >
+              {word}
+            </Text>,
+          );
+        }
+      });
+      return;
+    }
+
+    // Split plain text into word tokens preserving trailing spaces so lines wrap cleanly around 2D fractions/limits
+    const tokens = seg.value.match(/\S+\s*|\s+/g) ?? [seg.value];
+    tokens.forEach((token, tIdx) => {
+      if (token.includes("\n")) {
+        items.push(<View key={`fbr-${blockIdx}-${sIdx}-${tIdx}`} style={styles.flowLineBreak} />);
+        const afterBreak = token.replace(/\n+/g, "");
+        if (afterBreak) {
+          items.push(
+            <Text
+              key={`fta-${blockIdx}-${sIdx}-${tIdx}`}
+              style={[styles.paragraph, { color: baseTextColor }, textStyle]}
+            >
+              {afterBreak}
+            </Text>,
+          );
+        }
+        return;
+      }
+      items.push(
+        <Text
+          key={`ft-${blockIdx}-${sIdx}-${tIdx}`}
+          style={[styles.paragraph, { color: baseTextColor }, textStyle]}
+        >
+          {token}
+        </Text>,
+      );
+    });
+  });
+
+  return (
+    <View key={`fp-${blockIdx}`} style={styles.flowParagraph}>
+      {items}
+    </View>
+  );
 }
 
 export function RichMathText({ content, textStyle, containerStyle, color }: RichMathTextProps) {
@@ -41,31 +167,24 @@ export function RichMathText({ content, textStyle, containerStyle, color }: Rich
 
         if (block.type === "math_block") {
           return (
-            <View
+            <ScrollView
               key={`math-${idx}`}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.mathBlockScrollContent}
               style={[
                 styles.mathBlock,
                 { backgroundColor: colors.primaryTintSurface, borderColor: colors.border },
               ]}
             >
-              {block.fraction ? (
-                <View style={styles.fractionBox}>
-                  <Text style={[styles.mathBlockText, { color: colors.primaryDark }]}>
-                    {block.fraction.num}
-                  </Text>
-                  <View
-                    style={[styles.fractionLine, { backgroundColor: colors.primaryDark }]}
-                  />
-                  <Text style={[styles.mathBlockText, { color: colors.primaryDark }]}>
-                    {block.fraction.den}
-                  </Text>
-                </View>
+              {block.nodes.length > 0 ? (
+                <MathNodesView nodes={block.nodes} color={colors.primaryDark} size="display" />
               ) : (
                 <Text style={[styles.mathBlockText, { color: colors.primaryDark }]}>
                   {block.formatted}
                 </Text>
               )}
-            </View>
+            </ScrollView>
           );
         }
 
@@ -112,6 +231,17 @@ export function RichMathText({ content, textStyle, containerStyle, color }: Rich
           );
         }
 
+        if (block.has2DMath) {
+          return renderFlowParagraph(
+            block.segments,
+            baseTextColor,
+            colors.primaryDark,
+            colors.primaryTintSurface,
+            textStyle,
+            idx,
+          );
+        }
+
         return (
           <Text
             key={`p-${idx}`}
@@ -147,7 +277,9 @@ export function RichMathText({ content, textStyle, containerStyle, color }: Rich
                     key={sIdx}
                     style={[styles.inlineMath, { color: colors.primaryDark }]}
                   >
-                    {seg.formatted}
+                    {seg.parts.length > 0
+                      ? renderMathParts(seg.parts, colors.primaryDark, `im-${idx}-${sIdx}`)
+                      : seg.formatted}
                   </Text>
                 );
               }
@@ -159,4 +291,3 @@ export function RichMathText({ content, textStyle, containerStyle, color }: Rich
     </View>
   );
 }
-

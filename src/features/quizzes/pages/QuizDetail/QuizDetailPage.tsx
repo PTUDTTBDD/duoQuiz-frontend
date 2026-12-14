@@ -159,7 +159,12 @@ export function QuizDetailPage({
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+        ]}
+      >
         <ResponsiveContainer variant="form">
           <Pressable
             accessibilityRole="button"
@@ -171,7 +176,11 @@ export function QuizDetailPage({
             <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
             <Text style={[styles.backLabel, { color: colors.primaryDark }]}>Về môn học</Text>
           </Pressable>
+        </ResponsiveContainer>
+      </View>
 
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ResponsiveContainer variant="form">
           <View
             style={[
               styles.card,

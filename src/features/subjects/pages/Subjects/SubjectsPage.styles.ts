@@ -8,8 +8,10 @@ export const styles = StyleSheet.create({
   },
   headerBlock: {
     paddingTop: spacing.md,
-    paddingBottom: spacing.ms,
+    paddingBottom: spacing.sm,
     gap: spacing.ms,
+    borderBottomWidth: 1,
+    zIndex: 2,
   },
   title: {
     ...typography.display,
@@ -36,7 +38,11 @@ export const styles = StyleSheet.create({
     ...typography.overline,
     marginTop: spacing.xs,
   },
+  listFlex: {
+    flex: 1,
+  },
   listContent: {
+    paddingTop: spacing.ms,
     paddingBottom: spacing.xl,
   },
   columnWrapper: {

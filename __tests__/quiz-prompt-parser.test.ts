@@ -18,5 +18,21 @@ describe("Client chat prompt intent preview", () => {
     expect(res.countOutOfRange).toBe(true);
     expect(res.badges.some((b) => b.includes("vượt giới hạn 1–25"))).toBe(true);
   });
+
+  it("detects language directives and does not confuse 'để' with 'dễ'", () => {
+    const resEn = previewChatPromptIntent(
+      "Hãy tạo các câu hỏi quiz bằng ngôn ngữ gốc của tài liệu (tiếng anh)"
+    );
+    expect(resEn.detectedLanguage).toBe("en");
+    expect(resEn.badges).toContain("Ngôn ngữ: Tiếng Anh");
+    expect(resEn.detectedDifficulty).toBeUndefined();
+
+    const resSource = previewChatPromptIntent(
+      "Tạo câu hỏi theo ngôn ngữ gốc của tài liệu để ôn thi cuối kỳ"
+    );
+    expect(resSource.detectedLanguage).toBe("source");
+    expect(resSource.badges).toContain("Ngôn ngữ: Theo tài liệu gốc");
+    expect(resSource.detectedDifficulty).toBeUndefined();
+  });
 });
 

@@ -1,4 +1,5 @@
-import { Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet, type TextStyle } from "react-native";
+import { MATH_FONT_FAMILY, MATH_FONT_FAMILY_BOLD } from "@/theme/fonts";
 
 const MONO_FONT = Platform.select({
   ios: "Menlo",
@@ -14,6 +15,16 @@ export const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 23,
   },
+  flowParagraph: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    rowGap: 4,
+  },
+  flowLineBreak: {
+    width: "100%",
+    height: 4,
+  },
   bold: {
     fontWeight: "700",
   },
@@ -22,31 +33,55 @@ export const styles = StyleSheet.create({
     fontSize: 13.5,
   },
   inlineMath: {
-    fontWeight: "600",
+    fontFamily: MATH_FONT_FAMILY,
+    fontSize: 18,
+    fontWeight: "400",
+  },
+  mathSup: {
+    fontFamily: MATH_FONT_FAMILY,
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: "400",
+    ...(Platform.OS === "web"
+      ? ({ verticalAlign: "super" } as unknown as TextStyle)
+      : {}),
+  },
+  mathSub: {
+    fontFamily: MATH_FONT_FAMILY,
+    fontSize: 13,
+    lineHeight: 15,
+    fontWeight: "400",
+    ...(Platform.OS === "web"
+      ? ({ verticalAlign: "sub" } as unknown as TextStyle)
+      : {}),
   },
   codeBlock: {
-    borderRadius: 12,
-    borderWidth: 1,
+    borderRadius: 8,
+    borderWidth: 1.3,
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
   codeText: {
     fontFamily: MONO_FONT,
-    fontSize: 13,
+    fontSize: 14,
     lineHeight: 19,
   },
   mathBlock: {
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
+  },
+  mathBlockScrollContent: {
+    flexGrow: 1,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 12,
     alignItems: "center",
     justifyContent: "center",
   },
   mathBlockText: {
-    fontSize: 16,
-    fontWeight: "600",
-    lineHeight: 24,
+    fontFamily: MATH_FONT_FAMILY_BOLD,
+    fontSize: 19,
+    fontWeight: "400",
+    lineHeight: 26,
     textAlign: "center",
   },
   fractionBox: {
@@ -59,7 +94,7 @@ export const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   tableScroll: {
-    borderRadius: 12,
+    borderRadius: 8,
     borderWidth: 1,
     overflow: "hidden",
   },
@@ -75,12 +110,11 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tableHeaderText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     fontWeight: "700",
   },
   tableCellText: {
-    fontSize: 12.5,
+    fontSize: 13.5,
     lineHeight: 18,
   },
 });
-

@@ -1,173 +1,53 @@
+import { has2DMathNodes, parseLatexToAst, type MathNode } from "./math-ast";
+import {
+  canMapUnicodeSub,
+  canMapUnicodeSuper,
+  formatLatexToUnicode,
+  preprocessLatexCore,
+  readBracedGroup,
+  toSub,
+  toSuper,
+} from "./math-symbols";
+
+export { formatLatexToUnicode } from "./math-symbols";
+export { has2DMathNodes, parseLatexToAst, type MathNode } from "./math-ast";
+
 export type RichBlock =
   | { type: "code"; language?: string; content: string }
-  | { type: "math_block"; raw: string; formatted: string; fraction?: { num: string; den: string } }
+  | {
+      type: "math_block";
+      raw: string;
+      formatted: string;
+      parts: MathInlinePart[];
+      nodes: MathNode[];
+      fraction?: { num: string; den: string };
+    }
   | { type: "table"; headers: string[]; rows: string[][] }
-  | { type: "paragraph"; segments: InlineSegment[] };
+  | { type: "paragraph"; segments: InlineSegment[]; has2DMath: boolean };
+
+export type MathInlinePart =
+  | { kind: "text"; value: string }
+  | { kind: "sup"; value: string }
+  | { kind: "sub"; value: string };
 
 export type InlineSegment =
   | { type: "text"; value: string }
   | { type: "bold"; value: string }
   | { type: "inline_code"; value: string }
-  | { type: "inline_math"; raw: string; formatted: string };
-
-const SUPERSCRIPT_MAP: Record<string, string> = {
-  "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
-  "+": "⁺", "-": "⁻", "=": "⁼", "(": "⁽", ")": "⁾", "n": "ⁿ", "i": "ⁱ", "x": "ˣ", "y": "ʸ",
-};
-
-const SUBSCRIPT_MAP: Record<string, string> = {
-  "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
-  "+": "₊", "-": "₋", "=": "₌", "(": "₍", ")": "₎",
-  "a": "ₐ", "e": "ₑ", "h": "ₕ", "i": "ᵢ", "j": "ⱼ", "k": "ₖ", "l": "ₗ", "m": "ₘ",
-  "n": "ₙ", "o": "ₒ", "p": "ₚ", "r": "ᵣ", "s": "ₛ", "t": "ₜ", "u": "ᵤ", "v": "ᵥ", "x": "ₓ",
-};
-
-const LATEX_SYMBOLS: Array<[RegExp, string]> = [
-  [/\\mathbb\{R\}/g, "ℝ"],
-  [/\\mathbb\{Z\}/g, "ℤ"],
-  [/\\mathbb\{N\}/g, "ℕ"],
-  [/\\mathbb\{Q\}/g, "ℚ"],
-  [/\\mathbb\{C\}/g, "ℂ"],
-  [/\\infty\b/g, "∞"],
-  [/\\leq?\b/g, "≤"],
-  [/\\geq?\b/g, "≥"],
-  [/\\neq?\b/g, "≠"],
-  [/\\approx\b/g, "≈"],
-  [/\\equiv\b/g, "≡"],
-  [/\\pm\b/g, "±"],
-  [/\\mp\b/g, "∓"],
-  [/\\times\b/g, "×"],
-  [/\\cdot\b/g, "·"],
-  [/\\div\b/g, "÷"],
-  [/\\Leftrightarrow\b/g, "⇔"],
-  [/\\Rightarrow\b/g, "⇒"],
-  [/\\Leftarrow\b/g, "⇐"],
-  [/\\leftrightarrow\b/g, "↔"],
-  [/\\rightarrow\b|\\to\b/g, "→"],
-  [/\\leftarrow\b/g, "←"],
-  [/\\searrow\b/g, "↘"],
-  [/\\nearrow\b/g, "↗"],
-  [/\\notin\b/g, "∉"],
-  [/\\in\b/g, "∈"],
-  [/\\subseteq\b/g, "⊆"],
-  [/\\subset\b/g, "⊂"],
-  [/\\cup\b/g, "∪"],
-  [/\\cap\b/g, "∩"],
-  [/\\emptyset\b|\\varnothing\b/g, "∅"],
-  [/\\setminus\b/g, "\\"],
-  [/\\forall\b/g, "∀"],
-  [/\\exists\b/g, "∃"],
-  [/\\partial\b/g, "∂"],
-  [/\\int\b/g, "∫"],
-  [/\\sum\b/g, "∑"],
-  [/\\prod\b/g, "∏"],
-  [/\\alpha\b/g, "α"],
-  [/\\beta\b/g, "β"],
-  [/\\gamma\b/g, "γ"],
-  [/\\delta\b/g, "δ"],
-  [/\\Delta\b/g, "Δ"],
-  [/\\epsilon\b|\\varepsilon\b/g, "ε"],
-  [/\\theta\b/g, "θ"],
-  [/\\lambda\b/g, "λ"],
-  [/\\mu\b/g, "μ"],
-  [/\\pi\b/g, "π"],
-  [/\\sigma\b/g, "σ"],
-  [/\\Sigma\b/g, "Σ"],
-  [/\\phi\b|\\varphi\b/g, "φ"],
-  [/\\omega\b/g, "ω"],
-  [/\\Omega\b/g, "Ω"],
-  [/\\cdots\b|\\ldots\b|\\dots\b/g, "…"],
-  [/\\left\b|\\right\b/g, ""],
-  [/\\\{/g, "{"],
-  [/\\\}/g, "}"],
-  [/\\,|\\;|\\:|\\!/g, " "],
-  [/\\quad\b|\\qquad\b/g, "  "],
-  [/\\(lim|sin|cos|tan|cot|log|ln|max|min|det|gcd)\b/g, "$1"],
-];
-
-function readBracedGroup(text: string, startIdx: number): { content: string; endIdx: number } | null {
-  if (text[startIdx] !== "{") return null;
-  let depth = 0;
-  for (let i = startIdx; i < text.length; i += 1) {
-    if (text[i] === "{") depth += 1;
-    else if (text[i] === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        return { content: text.slice(startIdx + 1, i), endIdx: i + 1 };
-      }
-    }
-  }
-  return null;
-}
-
-function toSuper(raw: string): string {
-  const chars = [...raw];
-  if (chars.every((c) => c in SUPERSCRIPT_MAP || c === " ")) {
-    return chars.map((c) => SUPERSCRIPT_MAP[c] ?? c).join("");
-  }
-  return `^(${raw})`;
-}
-
-function toSub(raw: string): string {
-  const chars = [...raw];
-  if (chars.every((c) => c in SUBSCRIPT_MAP || c === " ")) {
-    return chars.map((c) => SUBSCRIPT_MAP[c] ?? c).join("");
-  }
-  return `_(${raw})`;
-}
-
-function replaceLatexFractions(input: string): string {
-  let out = input;
-  let guard = 0;
-  while (out.includes("\\frac") && guard < 20) {
-    guard += 1;
-    const idx = out.indexOf("\\frac");
-    let cursor = idx + 5;
-    while (cursor < out.length && out[cursor] === " ") cursor += 1;
-    const numGroup = readBracedGroup(out, cursor);
-    if (!numGroup) break;
-    let denCursor = numGroup.endIdx;
-    while (denCursor < out.length && out[denCursor] === " ") denCursor += 1;
-    const denGroup = readBracedGroup(out, denCursor);
-    if (!denGroup) break;
-
-    const num = formatLatexToUnicode(numGroup.content);
-    const den = formatLatexToUnicode(denGroup.content);
-    const wrappedNum = /[\s+-]/.test(num) ? `(${num})` : num;
-    const wrappedDen = /[\s+-]/.test(den) ? `(${den})` : den;
-    out = `${out.slice(0, idx)}${wrappedNum}/${wrappedDen}${out.slice(denGroup.endIdx)}`;
-  }
-  return out;
-}
-
-function replaceLatexSqrt(input: string): string {
-  let out = input;
-  let guard = 0;
-  while (out.includes("\\sqrt") && guard < 20) {
-    guard += 1;
-    const idx = out.indexOf("\\sqrt");
-    let cursor = idx + 5;
-    let degree = "";
-    if (out[cursor] === "[") {
-      const closeBracket = out.indexOf("]", cursor + 1);
-      if (closeBracket > cursor) {
-        degree = toSuper(out.slice(cursor + 1, closeBracket).trim());
-        cursor = closeBracket + 1;
-      }
-    }
-    const group = readBracedGroup(out, cursor);
-    if (!group) break;
-    const inner = formatLatexToUnicode(group.content);
-    const wrapped = inner.length > 1 ? `(${inner})` : inner;
-    out = `${out.slice(0, idx)}${degree}√${wrapped}${out.slice(group.endIdx)}`;
-  }
-  return out;
-}
+  | {
+      type: "inline_math";
+      raw: string;
+      formatted: string;
+      parts: MathInlinePart[];
+      nodes: MathNode[];
+      has2DStructure: boolean;
+    };
 
 export function extractTopLevelFraction(rawLatex: string): { num: string; den: string } | undefined {
   const trimmed = rawLatex.trim();
-  if (!trimmed.startsWith("\\frac")) return undefined;
-  let cursor = 5;
+  const match = /^\\(?:d|t|c)?frac(?![a-zA-Z])/.exec(trimmed);
+  if (!match) return undefined;
+  let cursor = match[0].length;
   while (cursor < trimmed.length && trimmed[cursor] === " ") cursor += 1;
   const numGroup = readBracedGroup(trimmed, cursor);
   if (!numGroup) return undefined;
@@ -181,41 +61,132 @@ export function extractTopLevelFraction(rawLatex: string): { num: string; den: s
   };
 }
 
-export function formatLatexToUnicode(rawLatex: string): string {
-  let text = rawLatex.trim();
-  text = text.replace(/\\text\{([^}]*)\}/g, "$1");
-  text = text.replace(/\\mathrm\{([^}]*)\}/g, "$1");
-  text = replaceLatexFractions(text);
-  text = replaceLatexSqrt(text);
+export function parseLatexInlineParts(rawLatex: string): MathInlinePart[] {
+  const core = preprocessLatexCore(rawLatex);
+  const parts: MathInlinePart[] = [];
 
-  for (const [pattern, replacement] of LATEX_SYMBOLS) {
-    text = text.replace(pattern, replacement);
+  const pushText = (value: string) => {
+    if (!value) return;
+    const prev = parts[parts.length - 1];
+    if (prev && prev.kind === "text") {
+      prev.value += value;
+    } else {
+      parts.push({ kind: "text", value });
+    }
+  };
+
+  let i = 0;
+  while (i < core.length) {
+    const ch = core[i];
+    if (ch === "^" || ch === "_") {
+      const isSup = ch === "^";
+      const nextIdx = i + 1;
+      if (nextIdx < core.length) {
+        if (core[nextIdx] === "{") {
+          const group = readBracedGroup(core, nextIdx);
+          if (group) {
+            const innerFormatted = formatLatexToUnicode(group.content);
+            if (isSup && canMapUnicodeSuper(innerFormatted)) {
+              pushText(toSuper(innerFormatted));
+            } else if (!isSup && canMapUnicodeSub(innerFormatted)) {
+              pushText(toSub(innerFormatted));
+            } else if (innerFormatted.length > 0) {
+              parts.push({ kind: isSup ? "sup" : "sub", value: innerFormatted });
+            }
+            i = group.endIdx;
+            continue;
+          }
+        } else if (/[0-9a-zA-Z+-]/.test(core[nextIdx])) {
+          const single = core[nextIdx];
+          if (isSup && canMapUnicodeSuper(single)) {
+            pushText(toSuper(single));
+          } else if (!isSup && canMapUnicodeSub(single)) {
+            pushText(toSub(single));
+          } else {
+            parts.push({ kind: isSup ? "sup" : "sub", value: single });
+          }
+          i = nextIdx + 1;
+          continue;
+        }
+      }
+    }
+
+    pushText(ch);
+    i += 1;
   }
 
-  // Handle braced superscripts and subscripts: x^{2n}, a_{i+1}
-  text = text.replace(/\^\{([^{}]+)\}/g, (_m, inner: string) => toSuper(inner.trim()));
-  text = text.replace(/_\{([^{}]+)\}/g, (_m, inner: string) => toSub(inner.trim()));
-  // Handle single-char superscripts and subscripts: x^2, y_0
-  text = text.replace(/\^([0-9a-zA-Z+-])/g, (_m, ch: string) => toSuper(ch));
-  text = text.replace(/_([0-9a-zA-Z+-])/g, (_m, ch: string) => toSub(ch));
+  return parts
+    .map((p) =>
+      p.kind === "text" ? { ...p, value: p.value.replace(/\s{2,}/g, " ") } : p,
+    )
+    .filter((p) => p.value.length > 0);
+}
 
-  return text.replace(/\s{2,}/g, " ").trim();
+function buildInlineMathSegment(raw: string): InlineSegment {
+  const nodes = parseLatexToAst(raw);
+  return {
+    type: "inline_math",
+    raw,
+    formatted: formatLatexToUnicode(raw),
+    parts: parseLatexInlineParts(raw),
+    nodes,
+    has2DStructure: has2DMathNodes(nodes),
+  };
+}
+
+const BARE_LATEX_COMMAND_REGEX = new RegExp(
+  [
+    // 2-argument commands: \frac{a}{b}, \dfrac{a}{b}, \binom{n}{k}
+    String.raw`\\(?:d|t|c)?(?:frac|binom)\s*\{[^{}]*\}\s*\{[^{}]*\}`,
+    // \sqrt[n]{x} or \sqrt{x}
+    String.raw`\\sqrt(?:\[[^\]]*\])?\s*\{[^{}]*\}`,
+    // \lim_{...}, \sum_{...}^{...}, \prod_{...}^{...}, \int_{...}^{...}
+    String.raw`\\(?:lim|sum|prod|coprod|bigcup|bigcap|iiint|iint|oint|int)(?![a-zA-Z])(?:\s*(?:\\limits|\\nolimits))?(?:\s*(?:_\{[^{}]*\}|\^\{[^{}]*\}|_[a-zA-Z0-9]|\^[a-zA-Z0-9])){1,2}`,
+    // 1-argument math/font/accent commands
+    String.raw`\\(?:mathcal|mathscr|mathbb|mathfrak|mathbf|mathit|mathrm|mathsf|mathtt|operatorname|overline|underline|bar|hat|tilde|vec|dot|ddot)\s*\{[^{}]*\}`,
+    // Bare LaTeX set braces / sizing delimiters outside $...$ (e.g. \{ \sigma, \pi \}, \left(, \right))
+    String.raw`\\(?:left|right)\s*(?:\\\{|\\\}|[()[\]|.])`,
+    String.raw`\\\{|\\\}`,
+    // Known Greek, relational algebra, logic, calculus & set symbols (with optional attached _ / ^ script)
+    String.raw`\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|varkappa|lambda|mu|nu|xi|omicron|pi|varpi|rho|varrho|sigma|varsigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|bowtie|Join|ltimes|rtimes|triangleleft|triangleright|infty|leqslant|leq?|geqslant|geq?|neq?|approx|equiv|cong|simeq|sim|propto|pm|mp|times|cdot|div|forall|nexists|exists|partial|nabla|iiint|iint|oint|int|sum|prod|bigcup|bigcap|cup|cap|nsubseteq|subseteq|subset|supseteq|supset|notin|in|ni|emptyset|varnothing|setminus|Longleftrightarrow|Leftrightarrow|iff|Longrightarrow|Rightarrow|implies|Longleftarrow|Leftarrow|longleftrightarrow|leftrightarrow|longrightarrow|rightarrow|to|longleftarrow|leftarrow|mapsto|land|lor|wedge|vee|neg|lnot|top|bot|vdash|models|langle|rangle|lfloor|rfloor|lceil|rceil|cdots|ldots|dots|circ|oplus|ominus|otimes|perp|parallel|angle|triangle)(?![a-zA-Z])(?:_\{[^{}]*\}|\^\{[^{}]*\}|_[a-zA-Z0-9]|\^[a-zA-Z0-9])?`,
+  ].join("|"),
+  "g",
+);
+
+function pushTextWithBareLatexDetection(segments: InlineSegment[], plainText: string): void {
+  if (!plainText) return;
+  BARE_LATEX_COMMAND_REGEX.lastIndex = 0;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = BARE_LATEX_COMMAND_REGEX.exec(plainText)) !== null) {
+    if (match.index > lastIdx) {
+      segments.push({ type: "text", value: plainText.slice(lastIdx, match.index) });
+    }
+    segments.push(buildInlineMathSegment(match[0]));
+    lastIdx = match.index + match[0].length;
+  }
+
+  if (lastIdx < plainText.length) {
+    segments.push({ type: "text", value: plainText.slice(lastIdx) });
+  }
 }
 
 export function parseInlineSegments(line: string): InlineSegment[] {
   const segments: InlineSegment[] = [];
-  const tokenRegex = /(\$(?!\$)[^$\n]+\$|`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+  const tokenRegex = /(\$(?!\$)[^$\n]+\$|\\\([^)\n]+\\\)|`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
 
   while ((match = tokenRegex.exec(line)) !== null) {
     if (match.index > lastIdx) {
-      segments.push({ type: "text", value: line.slice(lastIdx, match.index) });
+      pushTextWithBareLatexDetection(segments, line.slice(lastIdx, match.index));
     }
     const token = match[0];
     if (token.startsWith("$") && token.endsWith("$")) {
-      const raw = token.slice(1, -1);
-      segments.push({ type: "inline_math", raw, formatted: formatLatexToUnicode(raw) });
+      segments.push(buildInlineMathSegment(token.slice(1, -1)));
+    } else if (token.startsWith("\\(") && token.endsWith("\\)")) {
+      segments.push(buildInlineMathSegment(token.slice(2, -2)));
     } else if (token.startsWith("`") && token.endsWith("`")) {
       segments.push({ type: "inline_code", value: token.slice(1, -1) });
     } else if (token.startsWith("**") && token.endsWith("**")) {
@@ -225,10 +196,21 @@ export function parseInlineSegments(line: string): InlineSegment[] {
   }
 
   if (lastIdx < line.length) {
-    segments.push({ type: "text", value: line.slice(lastIdx) });
+    pushTextWithBareLatexDetection(segments, line.slice(lastIdx));
   }
 
   return segments.length > 0 ? segments : [{ type: "text", value: line }];
+}
+
+function formatTableCell(rawCell: string): string {
+  const trimmed = rawCell.trim();
+  const segments = parseInlineSegments(trimmed);
+  return segments
+    .map((seg) => {
+      if (seg.type === "inline_math") return seg.formatted;
+      return seg.value;
+    })
+    .join("");
 }
 
 function parseMarkdownTable(lines: string[]): { headers: string[]; rows: string[][] } | null {
@@ -239,7 +221,7 @@ function parseMarkdownTable(lines: string[]): { headers: string[]; rows: string[
       .replace(/^\|/, "")
       .replace(/\|$/, "")
       .split("|")
-      .map((cell) => formatLatexToUnicode(cell.trim().replace(/^\$|\$$/g, "")));
+      .map(formatTableCell);
 
   const isSeparator = /^\|?[\s:|-]+\|?$/.test(lines[1].trim()) && lines[1].includes("-");
   if (!isSeparator) return null;
@@ -254,7 +236,7 @@ export function parseRichMathBlocks(input: string): RichBlock[] {
   if (!normalized) return [];
 
   const blocks: RichBlock[] = [];
-  const blockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```|\$\$([\s\S]*?)\$\$/g;
+  const blockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```|\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
 
@@ -277,7 +259,9 @@ export function parseRichMathBlocks(input: string): RichBlock[] {
         }
       }
 
-      blocks.push({ type: "paragraph", segments: parseInlineSegments(lines.join("\n")) });
+      const segments = parseInlineSegments(lines.join("\n"));
+      const has2DMath = segments.some((s) => s.type === "inline_math" && s.has2DStructure);
+      blocks.push({ type: "paragraph", segments, has2DMath });
     }
   };
 
@@ -293,11 +277,13 @@ export function parseRichMathBlocks(input: string): RichBlock[] {
         content: (match[2] ?? "").replace(/\n$/, ""),
       });
     } else {
-      const raw = (match[3] ?? "").trim();
+      const raw = (match[3] ?? match[4] ?? "").trim();
       blocks.push({
         type: "math_block",
         raw,
         formatted: formatLatexToUnicode(raw),
+        parts: parseLatexInlineParts(raw),
+        nodes: parseLatexToAst(raw),
         fraction: extractTopLevelFraction(raw),
       });
     }
@@ -311,4 +297,3 @@ export function parseRichMathBlocks(input: string): RichBlock[] {
 
   return blocks;
 }
-

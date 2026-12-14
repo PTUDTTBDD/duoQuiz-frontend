@@ -55,6 +55,7 @@ const DIFFICULTY_OPTIONS: Array<{ value: QuizDifficulty; label: string }> = [
 ];
 const QUICK_PROMPT_CHIPS = [
   "Tập trung khái niệm trọng tâm trong bài giảng",
+  "Tạo câu hỏi bằng ngôn ngữ gốc của tài liệu (Tiếng Anh)",
   "Nhiều câu hỏi tình huống & vận dụng thực tế",
   "Ưu tiên câu hỏi bẫy dễ nhầm lẫn",
   "Chỉ hỏi 20 trang đầu của tài liệu",
@@ -202,9 +203,11 @@ export function ConfigureQuizPage({
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
-      <KeyboardAwareScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: colors.surface, borderBottomColor: colors.border },
+        ]}
       >
         <ResponsiveContainer variant="form">
           <Pressable
@@ -218,9 +221,18 @@ export function ConfigureQuizPage({
             style={styles.backButton}
           >
             <ArrowLeft size={20} strokeWidth={2} color={colors.primaryDark} />
-            <Text style={[styles.backLabel, { color: colors.primaryDark }]}>Quay lại</Text>
+            <Text style={[styles.backLabel, { color: colors.primaryDark }]}>
+              {initialSubjectId ? "Về môn học" : "Quay lại"}
+            </Text>
           </Pressable>
+        </ResponsiveContainer>
+      </View>
 
+      <KeyboardAwareScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <ResponsiveContainer variant="form">
           <Text style={[styles.overline, { color: colors.primaryDark }]}>CẤU HÌNH BỘ QUIZ</Text>
           <Text style={[styles.title, { color: colors.textPrimary }]}>Tạo bài trắc nghiệm</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>

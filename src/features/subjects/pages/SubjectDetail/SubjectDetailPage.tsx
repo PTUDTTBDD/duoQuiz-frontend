@@ -248,8 +248,13 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
     );
   };
 
-  const renderHeader = () => (
-    <>
+  const stickyHeader = (
+    <View
+      style={[
+        styles.stickyHeader,
+        { backgroundColor: colors.canvas, borderBottomColor: colors.border },
+      ]}
+    >
       <Pressable
         accessibilityRole="button"
         onPress={() => safeGoBack(router, "/(tabs)/subjects" as Href)}
@@ -348,11 +353,7 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
           style={styles.actionFlex}
         />
       </View>
-
-      <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
-        TÀI LIỆU TRONG MÔN HỌC
-      </Text>
-    </>
+    </View>
   );
 
   return (
@@ -360,23 +361,26 @@ export function SubjectDetailPage({ subjectId }: SubjectDetailPageProps) {
       edges={["top", "left", "right"]}
       style={[styles.safeArea, { backgroundColor: colors.canvas }]}
     >
-      <ResponsiveContainer variant="content" style={{ flex: 1 }}>
+      <ResponsiveContainer variant="content" style={{ flex: 1 }} contentStyle={{ flex: 1 }}>
+        {stickyHeader}
         {documentsQuery.isLoading ? (
-          <View style={styles.listContent}>
-            {renderHeader()}
-            <View style={styles.centerLoader}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[styles.docMeta, { color: colors.textSecondary }]}>
-                Đang tải danh sách tài liệu...
-              </Text>
-            </View>
+          <View style={styles.centerLoader}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.docMeta, { color: colors.textSecondary }]}>
+              Đang tải danh sách tài liệu...
+            </Text>
           </View>
         ) : (
           <FlatList
+            style={styles.listFlex}
             data={documents}
             keyExtractor={(item) => item.id}
             renderItem={renderDocumentCard}
-            ListHeaderComponent={renderHeader}
+            ListHeaderComponent={
+              <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
+                TÀI LIỆU TRONG MÔN HỌC
+              </Text>
+            }
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             refreshControl={

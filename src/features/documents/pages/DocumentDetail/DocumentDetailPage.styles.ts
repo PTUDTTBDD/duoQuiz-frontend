@@ -4,8 +4,17 @@ export const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  scrollContent: {
+  stickyHeader: {
     paddingTop: 12,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    zIndex: 2,
+  },
+  scrollFlex: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: 14,
     paddingBottom: 36,
   },
   backButton: {
@@ -19,6 +28,12 @@ export const styles = StyleSheet.create({
   backLabel: {
     fontSize: 14,
     fontWeight: "600",
+  },
+  headerCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    gap: 12,
   },
   card: {
     borderRadius: 20,
