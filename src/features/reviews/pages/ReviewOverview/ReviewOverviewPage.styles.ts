@@ -4,8 +4,17 @@ export const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  listContent: {
+  stickyHeader: {
     paddingTop: 14,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    zIndex: 2,
+  },
+  listFlex: {
+    flex: 1,
+  },
+  listContent: {
+    paddingTop: 12,
     paddingBottom: 32,
   },
   overline: {
@@ -44,7 +53,6 @@ export const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.9,
-    marginBottom: 10,
   },
   quizCard: {
     flexDirection: "row",

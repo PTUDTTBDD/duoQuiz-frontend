@@ -147,8 +147,13 @@ export function SubjectsPage() {
 
   const isSaving = createMutation.isPending || updateMutation.isPending;
 
-  const listHeader = (
-    <View style={styles.headerBlock}>
+  const stickyHeader = (
+    <View
+      style={[
+        styles.headerBlock,
+        { backgroundColor: colors.canvas, borderBottomColor: colors.border },
+      ]}
+    >
       <Text style={[styles.title, { color: colors.textPrimary }]}>Môn học</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
         Sắp xếp tài liệu và câu hỏi theo từng môn.
@@ -190,21 +195,19 @@ export function SubjectsPage() {
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
       <ResponsiveContainer variant="content" style={{ flex: 1 }} contentStyle={{ flex: 1 }}>
+        {stickyHeader}
         {isLoading ? (
-          <View>
-            {listHeader}
-            <View style={styles.centerState}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={{ color: colors.textMuted }}>Đang tải môn học...</Text>
-            </View>
+          <View style={styles.centerState}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={{ color: colors.textMuted }}>Đang tải môn học...</Text>
           </View>
         ) : (
           <FlatList
+            style={styles.listFlex}
             key={`subjects-grid-${gridColumns}`}
             data={filteredSubjects}
             numColumns={gridColumns}
             keyExtractor={(item) => item.id}
-            ListHeaderComponent={listHeader}
             contentContainerStyle={styles.listContent}
             columnWrapperStyle={gridColumns > 1 ? styles.columnWrapper : undefined}
             showsVerticalScrollIndicator={false}

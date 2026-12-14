@@ -130,8 +130,13 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.canvas }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <ResponsiveContainer variant="content">
+      <ResponsiveContainer variant="content" style={{ flex: 1 }} contentStyle={{ flex: 1 }}>
+        <View
+          style={[
+            styles.stickyHeader,
+            { backgroundColor: colors.canvas, borderBottomColor: colors.border },
+          ]}
+        >
           <Pressable
             accessibilityRole="button"
             onPress={() => router.replace(`/subjects/${doc.subjectId}` as Href)}
@@ -143,7 +148,7 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
 
           <View
             style={[
-              styles.card,
+              styles.headerCard,
               { backgroundColor: colors.surface, borderColor: colors.border },
             ]}
           >
@@ -209,7 +214,13 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
               </View>
             </View>
           </View>
+        </View>
 
+        <ScrollView
+          style={styles.scrollFlex}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
           {reparseError ? (
             <InfoCallout tone="error" body={reparseError} style={styles.callout} />
           ) : null}
@@ -339,8 +350,8 @@ export function DocumentDetailPage({ documentId }: { documentId: string }) {
               </View>
             </View>
           ) : null}
-        </ResponsiveContainer>
-      </ScrollView>
+        </ScrollView>
+      </ResponsiveContainer>
 
       <BottomSheetModal
         visible={deleteVisible}

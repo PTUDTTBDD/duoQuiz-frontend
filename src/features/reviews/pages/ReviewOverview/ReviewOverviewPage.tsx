@@ -85,8 +85,13 @@ export function ReviewOverviewPage() {
     );
   };
 
-  const renderHeader = () => (
-    <>
+  const stickyHeader = (
+    <View
+      style={[
+        styles.stickyHeader,
+        { backgroundColor: colors.canvas, borderBottomColor: colors.border },
+      ]}
+    >
       <Text style={[styles.overline, { color: colors.primaryDark }]}>LÀM QUIZ & ÔN TẬP</Text>
       <Text style={[styles.title, { color: colors.textPrimary }]}>Phòng luyện trắc nghiệm</Text>
       <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -117,7 +122,7 @@ export function ReviewOverviewPage() {
       <Text style={[styles.sectionLabel, { color: colors.textMuted }]}>
         BỘ QUIZ GẦN ĐÂY ({quizzes.length})
       </Text>
-    </>
+    </View>
   );
 
   return (
@@ -125,23 +130,21 @@ export function ReviewOverviewPage() {
       edges={["top", "left", "right"]}
       style={[styles.safeArea, { backgroundColor: colors.canvas }]}
     >
-      <ResponsiveContainer variant="content" style={{ flex: 1 }}>
+      <ResponsiveContainer variant="content" style={{ flex: 1 }} contentStyle={{ flex: 1 }}>
+        {stickyHeader}
         {quizzesQuery.isLoading ? (
-          <View style={styles.listContent}>
-            {renderHeader()}
-            <View style={styles.loaderBox}>
-              <ActivityIndicator size="large" color={colors.primary} />
-              <Text style={[styles.quizMeta, { color: colors.textSecondary }]}>
-                Đang tải danh sách bộ quiz...
-              </Text>
-            </View>
+          <View style={styles.loaderBox}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.quizMeta, { color: colors.textSecondary }]}>
+              Đang tải danh sách bộ quiz...
+            </Text>
           </View>
         ) : (
           <FlatList
+            style={styles.listFlex}
             data={quizzes}
             keyExtractor={(item) => item.id}
             renderItem={renderQuizCard}
-            ListHeaderComponent={renderHeader}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             refreshControl={

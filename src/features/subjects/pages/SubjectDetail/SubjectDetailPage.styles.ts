@@ -4,6 +4,15 @@ export const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  stickyHeader: {
+    paddingTop: 12,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    zIndex: 2,
+  },
+  listFlex: {
+    flex: 1,
+  },
   listContent: {
     paddingTop: 12,
     paddingBottom: 32,
@@ -85,7 +94,7 @@ export const styles = StyleSheet.create({
   actionsRow: {
     flexDirection: "row",
     gap: 10,
-    marginBottom: 18,
+    marginBottom: 4,
   },
   actionFlex: {
     flex: 1,
