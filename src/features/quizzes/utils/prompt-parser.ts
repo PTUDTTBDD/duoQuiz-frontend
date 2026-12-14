@@ -1,9 +1,12 @@
 import type { QuizDifficulty } from "../api/quizzes.api";
 
+export type DetectedPromptLanguage = "vi" | "en" | "source" | "en_q_vi_e" | "bilingual";
+
 export interface ClientPromptPreview {
   detectedCount?: number;
   countOutOfRange?: boolean;
   detectedDifficulty?: QuizDifficulty;
+  detectedLanguage?: DetectedPromptLanguage;
   detectedPageRange?: { start: number; end: number };
   badges: string[];
 }
@@ -40,20 +43,58 @@ export function previewChatPromptIntent(prompt: string): ClientPromptPreview {
     }
   }
 
+  const lower = trimmed.toLowerCase();
   const norm = stripAccents(trimmed).toLowerCase();
   let detectedDifficulty: QuizDifficulty | undefined;
   if (/\b(?:hon hop|mix|mixed)\b/.test(norm)) {
     detectedDifficulty = "mixed";
     badges.push("Độ khó: Hỗn hợp");
-  } else if (/\b(?:kho|nang cao|van dung cao|hard)\b/.test(norm)) {
+  } else if (
+    /(?:^|[^\p{L}])khó(?:$|[^\p{L}])/iu.test(lower) ||
+    /\b(?:do kho kho|muc kho|cau kho|nang cao|van dung cao|hard)\b/.test(norm)
+  ) {
     detectedDifficulty = "hard";
     badges.push("Độ khó: Khó");
   } else if (/\b(?:trung binh|vua phai|medium)\b/.test(norm)) {
     detectedDifficulty = "medium";
     badges.push("Độ khó: Trung bình");
-  } else if (/\b(?:de|co ban|nhap mon|easy)\b/.test(norm) && !/\bde\s+nham\b/.test(norm)) {
+  } else if (
+    (/(?:^|[^\p{L}])dễ(?:$|[^\p{L}])/iu.test(lower) ||
+      /\b(?:do kho de|muc de|cau de|co ban|nhap mon|easy)\b/.test(norm)) &&
+    !/\bde\s+nham\b/.test(norm)
+  ) {
     detectedDifficulty = "easy";
     badges.push("Độ khó: Dễ");
+  }
+
+  let detectedLanguage: DetectedPromptLanguage | undefined;
+  const hasEnQuestions =
+    /(?:cau\s*hoi|dap\s*an|questions?).{0,24}(?:tieng\s*anh|english)|(?:tieng\s*anh|english).{0,24}(?:cau\s*hoi|questions?)/.test(
+      norm
+    );
+  const hasViExplanation =
+    /(?:giai\s*thich|explanation).{0,24}(?:tieng\s*viet|vietnamese)|(?:tieng\s*viet|vietnamese).{0,24}(?:giai\s*thich|explanation)/.test(
+      norm
+    );
+  if (hasEnQuestions && hasViExplanation) {
+    detectedLanguage = "en_q_vi_e";
+    badges.push("Ngôn ngữ: Câu hỏi Anh · Giải thích Việt");
+  } else if (/\b(?:song\s*ngu|bilingual)\b/.test(norm)) {
+    detectedLanguage = "bilingual";
+    badges.push("Ngôn ngữ: Song ngữ");
+  } else if (/\b(?:tieng\s*anh|english|anh\s*ngu)\b/.test(norm)) {
+    detectedLanguage = "en";
+    badges.push("Ngôn ngữ: Tiếng Anh");
+  } else if (
+    /(?:ngon\s*ngu\s*goc|ngon\s*ngu\s*(?:cua\s*)?(?:tai\s*lieu|slide|bai\s*giang|pdf)|giu\s*nguyen\s*ngon\s*ngu|original\s*language|source\s*language|same\s*language\s*as)/.test(
+      norm
+    )
+  ) {
+    detectedLanguage = "source";
+    badges.push("Ngôn ngữ: Theo tài liệu gốc");
+  } else if (/\b(?:tieng\s*viet|vietnamese)\b/.test(norm)) {
+    detectedLanguage = "vi";
+    badges.push("Ngôn ngữ: Tiếng Việt");
   }
 
   let detectedPageRange: { start: number; end: number } | undefined;
@@ -82,6 +123,7 @@ export function previewChatPromptIntent(prompt: string): ClientPromptPreview {
     detectedCount,
     countOutOfRange,
     detectedDifficulty,
+    detectedLanguage,
     detectedPageRange,
     badges,
   };

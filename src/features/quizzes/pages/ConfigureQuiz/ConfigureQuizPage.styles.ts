@@ -4,8 +4,13 @@ export const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
+  topBar: {
+    borderBottomWidth: 1,
+    paddingVertical: 10,
+    zIndex: 2,
+  },
   scrollContent: {
-    paddingTop: 12,
+    paddingTop: 14,
     paddingBottom: 40,
   },
   backButton: {
@@ -13,8 +18,7 @@ export const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     alignSelf: "flex-start",
-    paddingVertical: 6,
-    marginBottom: 8,
+    paddingVertical: 4,
   },
   backLabel: {
     fontSize: 14,
