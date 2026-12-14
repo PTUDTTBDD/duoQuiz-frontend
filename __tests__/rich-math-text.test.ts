@@ -1,14 +1,121 @@
 import {
   formatLatexToUnicode,
+  parseInlineSegments,
+  parseLatexInlineParts,
+  parseLatexToAst,
   parseRichMathBlocks,
 } from "../src/components/ui/RichMathText/math-parser";
 
 describe("RichMathText parser (LaTeX, code blocks & Markdown tables)", () => {
   it("formats common LaTeX fractions, superscripts, roots and symbols cleanly", () => {
     expect(formatLatexToUnicode("\\frac{x - 2}{x - 1}")).toBe("(x - 2)/(x - 1)");
+    expect(formatLatexToUnicode("\\dfrac{a + b}{c}")).toBe("(a + b)/c");
     expect(formatLatexToUnicode("x^2 + 2x - 1 \\le 0")).toBe("x² + 2x - 1 ≤ 0");
+    expect(formatLatexToUnicode("2^k")).toBe("2ᵏ");
     expect(formatLatexToUnicode("(-\\infty; -1) \\cup (1; +\\infty)")).toBe("(-∞; -1) ∪ (1; +∞)");
     expect(formatLatexToUnicode("\\sqrt{x^2 + 1}")).toBe("√(x² + 1)");
+  });
+
+  it("compiles full Greek alphabet, \\mathcal, relational algebra, logic symbols and complex subscripts", () => {
+    expect(formatLatexToUnicode("\\rho")).toBe("ρ");
+    expect(formatLatexToUnicode("\\mathcal{F}")).toBe("ℱ");
+    expect(formatLatexToUnicode("R \\bowtie S")).toBe("R ⋈ S");
+    expect(formatLatexToUnicode("p \\land q \\implies \\neg r")).toBe("p ∧ q ⇒ ¬ r");
+    expect(formatLatexToUnicode("\\binom{n}{k}")).toBe("C(n, k)");
+
+    const parts = parseLatexInlineParts("S = \\sigma_{<selection\\ condition>}(R)");
+    expect(parts).toEqual([
+      { kind: "text", value: "S = σ" },
+      { kind: "sub", value: "<selection condition>" },
+      { kind: "text", value: "(R)" },
+    ]);
+  });
+
+  it("auto-compiles \\(...\\), \\[...\\] and bare LaTeX commands outside code spans", () => {
+    const segsBare = parseInlineSegments("The symbol \\rho (rho) and \\mathcal{F} (script F).");
+    expect(segsBare.filter((s) => s.type === "inline_math").map((s) => s.formatted)).toEqual([
+      "ρ",
+      "ℱ",
+    ]);
+
+    const segsBareSet = parseInlineSegments("\\{ \\sigma, \\pi, \\cup, -, \\times \\}");
+    const renderedBareSet = segsBareSet
+      .map((s) => (s.type === "inline_math" ? s.formatted : s.value))
+      .join("");
+    expect(renderedBareSet).toBe("{ σ, π, ∪, -, × }");
+
+    const segsParen = parseInlineSegments("Value \\(\\pi \\cdot r^2\\) and code `\\rho`.");
+    expect(segsParen.find((s) => s.type === "inline_math")).toMatchObject({
+      type: "inline_math",
+      formatted: "π · r²",
+    });
+    expect(segsParen.find((s) => s.type === "inline_code")).toMatchObject({
+      type: "inline_code",
+      value: "\\rho",
+    });
+
+    const blocksBracket = parseRichMathBlocks("\\[\\frac{n(n+1)}{2}\\]");
+    expect(blocksBracket).toHaveLength(1);
+    expect(blocksBracket[0].type).toBe("math_block");
+    if (blocksBracket[0].type === "math_block") {
+      expect(blocksBracket[0].fraction).toEqual({ num: "n(n+1)", den: "2" });
+    }
+  });
+
+  it("builds true 2D AST nodes for fractions, limits, integrals, sums, products, roots and cases", () => {
+    const fracAst = parseLatexToAst("f'(x) = \\frac{-ac + 6b}{(bx - c)^2}");
+    expect(fracAst).toEqual([
+      { type: "text", value: "f'(x) = " },
+      {
+        type: "frac",
+        num: [{ type: "text", value: "-ac + 6b" }],
+        den: [{ type: "text", value: "(bx - c)²" }],
+      },
+    ]);
+
+    const limAst = parseLatexToAst("\\lim_{x \\to -\\infty} f(x) = -2");
+    expect(limAst[0]).toEqual({
+      type: "lim",
+      sub: [{ type: "text", value: "x → -∞" }],
+    });
+
+    const intAst = parseLatexToAst("\\int_{0}^{1} x^2\\,dx");
+    expect(intAst[0]).toEqual({
+      type: "integral",
+      symbol: "∫",
+      sub: [{ type: "text", value: "0" }],
+      sup: [{ type: "text", value: "1" }],
+    });
+
+    const sumAst = parseLatexToAst("\\sum_{i=1}^{n} i = \\prod_{k=1}^{n} k");
+    expect(sumAst[0]).toEqual({
+      type: "bigop",
+      symbol: "∑",
+      sub: [{ type: "text", value: "i=1" }],
+      sup: [{ type: "text", value: "n" }],
+    });
+    expect(sumAst[2]).toEqual({
+      type: "bigop",
+      symbol: "∏",
+      sub: [{ type: "text", value: "k=1" }],
+      sup: [{ type: "text", value: "n" }],
+    });
+
+    const sqrtAst = parseLatexToAst("\\sqrt[3]{\\frac{x + 1}{x - 1}}");
+    expect(sqrtAst[0].type).toBe("sqrt");
+    if (sqrtAst[0].type === "sqrt") {
+      expect(sqrtAst[0].degree).toEqual([{ type: "text", value: "3" }]);
+      expect(sqrtAst[0].body[0].type).toBe("frac");
+    }
+
+    const casesAst = parseLatexToAst("f(x) = \\begin{cases} -2 - e^{x-1} & x < 1 \\\\ -2 + e^{1-x} & x > 1 \\end{cases}");
+    expect(casesAst[1].type).toBe("cases");
+
+    const paraBlocks = parseRichMathBlocks("Cho $f(x) = \\frac{ax - 6}{bx - c}$ với $x \\ne -2$.");
+    expect(paraBlocks[0].type).toBe("paragraph");
+    if (paraBlocks[0].type === "paragraph") {
+      expect(paraBlocks[0].has2DMath).toBe(true);
+    }
   });
 
   it("parses mixed paragraph, fenced code block, display math fraction and Markdown table", () => {
