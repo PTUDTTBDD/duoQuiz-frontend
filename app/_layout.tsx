@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/api/query-client";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import { useAutoOtaUpdates } from "@/lib/ota-updates";
+import { useAppFonts } from "@/theme/fonts";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 function OtaUpdatesWatcher() {
@@ -60,6 +61,9 @@ function SessionExpirationGuard() {
 }
 
 export default function RootLayout() {
+  // Non-blocking preload of Computer Modern (CMU Serif) font for LaTeX math rendering
+  useAppFonts();
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>

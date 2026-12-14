@@ -8,6 +8,7 @@ import { ArrowLeft, CheckCircle2, Flag } from "@/components/ui/Icons/LucideIcons
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
+import { RichMathText } from "@/components/ui/RichMathText/RichMathText";
 import { flagQuestion, type FlagReasonCode } from "@/features/flags/api/flags.api";
 import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
@@ -147,12 +148,11 @@ export function FlagQuestionPage({ questionId, questionPreview }: FlagQuestionPa
                     <Text style={[styles.previewLabel, { color: colors.primaryDark }]}>
                       CÂU HỎI ĐANG BÁO CÁO
                     </Text>
-                    <Text
-                      style={[styles.previewText, { color: colors.textPrimary }]}
-                      numberOfLines={3}
-                    >
-                      {questionPreview}
-                    </Text>
+                    <RichMathText
+                      content={questionPreview}
+                      textStyle={styles.previewText}
+                      color={colors.textPrimary}
+                    />
                   </View>
                 </View>
               ) : null}
