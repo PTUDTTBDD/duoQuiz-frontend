@@ -38,11 +38,17 @@ import {
   getDocumentPage,
   type DocumentPageSummary,
 } from "@/features/documents/api/documents.api";
+import { QuestionEvidenceDockPanel } from "@/features/documents/components/QuestionEvidenceDockPanel/QuestionEvidenceDockPanel";
 import {
   documentKeys,
   useDocumentDetailQuery,
   useDocumentPageQuery,
 } from "@/features/documents/hooks/useDocuments";
+import {
+  formatEvidenceBannerTitle,
+  resolveQuestionEvidenceSummary,
+} from "@/features/documents/utils/question-evidence";
+import { useAttemptQuery } from "@/features/quizzes/hooks/useQuizzes";
 import {
   clampPanOffset,
   clampZoom,
@@ -69,6 +75,9 @@ interface DocumentViewerPageProps {
   initialPage: number;
   highlightBbox?: NormalizedBBox | null;
   sourceLabel?: string;
+  attemptId?: string;
+  questionId?: string;
+  questionNumber?: number;
 }
 
 const SWIPE_COMMIT_DURATION_MS = 220;
@@ -78,6 +87,9 @@ export function DocumentViewerPage({
   initialPage,
   highlightBbox = null,
   sourceLabel,
+  attemptId,
+  questionId,
+  questionNumber,
 }: DocumentViewerPageProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -90,6 +102,7 @@ export function DocumentViewerPage({
   const [fallbackPageActive, setFallbackPageActive] = useState(false);
   const [zoomPercent, setZoomPercent] = useState(100);
   const [viewport, setViewport] = useState({ width: 360, height: 520 });
+  const [evidenceExpanded, setEvidenceExpanded] = useState(false);
 
   const pageListRef = useRef<FlatList<DocumentPageSummary> | null>(null);
   const autoZoomAppliedRef = useRef(false);
@@ -98,11 +111,40 @@ export function DocumentViewerPage({
     setCurrentPage(initialPage > 0 ? initialPage : 1);
     setFallbackPageActive(false);
     setImageError(false);
+    setEvidenceExpanded(false);
     autoZoomAppliedRef.current = false;
-  }, [initialPage, highlightBbox]);
+  }, [initialPage, highlightBbox, questionId]);
 
   const detailQuery = useDocumentDetailQuery(documentId);
+  const attemptQuery = useAttemptQuery(attemptId);
   const detailPages = detailQuery.data?.pages;
+
+  const evidenceSummary = useMemo(
+    () =>
+      resolveQuestionEvidenceSummary({
+        review: attemptQuery.data?.review ?? [],
+        questionId,
+        questionNumber,
+      }),
+    [attemptQuery.data?.review, questionId, questionNumber]
+  );
+
+  const resolvedSourceTitle = useMemo(
+    () =>
+      formatEvidenceBannerTitle({
+        sourceLabel,
+        documentFilename: detailQuery.data?.document.originalFilename,
+        questionNumber: evidenceSummary?.questionNumber ?? questionNumber,
+        pageNumber: initialPage,
+      }),
+    [
+      detailQuery.data?.document.originalFilename,
+      evidenceSummary?.questionNumber,
+      initialPage,
+      questionNumber,
+      sourceLabel,
+    ]
+  );
 
   const pageItems = useMemo<DocumentPageSummary[]>(() => {
     if (detailPages && detailPages.length > 0) {
@@ -781,7 +823,7 @@ export function DocumentViewerPage({
               style={[styles.sourceBannerTitle, { color: colors.primaryDark }]}
               numberOfLines={1}
             >
-              {sourceLabel || `Đoạn nguồn · Trang ${initialPage}`}
+              {resolvedSourceTitle}
             </Text>
             <Text style={[styles.sourceBannerSub, { color: colors.textMuted }]} numberOfLines={1}>
               {showSourceBbox
@@ -822,7 +864,8 @@ export function DocumentViewerPage({
         </View>
       ) : null}
 
-      <View style={styles.viewport} onLayout={handleViewportLayout}>
+      <View style={styles.viewerStageWrap}>
+        <View style={styles.viewport} onLayout={handleViewportLayout}>
         {isLoadingInitialUrl ? (
           <View style={styles.stateWrap}>
             <View
@@ -1033,6 +1076,16 @@ export function DocumentViewerPage({
             </Animated.View>
           </GestureDetector>
         )}
+        </View>
+
+        {evidenceSummary ? (
+          <QuestionEvidenceDockPanel
+            evidence={evidenceSummary}
+            expanded={evidenceExpanded}
+            onToggle={() => setEvidenceExpanded((prev) => !prev)}
+            onClose={() => setEvidenceExpanded(false)}
+          />
+        ) : null}
       </View>
 
       <View
