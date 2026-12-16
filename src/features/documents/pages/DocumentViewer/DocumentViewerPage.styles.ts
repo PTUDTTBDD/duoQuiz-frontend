@@ -107,6 +107,11 @@ export const styles = StyleSheet.create({
     top: 0,
     left: 0,
   },
+  viewerStageWrap: {
+    flex: 1,
+    position: "relative",
+    overflow: "hidden",
+  },
   viewport: {
     flex: 1,
     overflow: "hidden",

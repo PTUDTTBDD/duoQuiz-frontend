@@ -146,4 +146,91 @@ describe("RichMathText parser (LaTeX, code blocks & Markdown tables)", () => {
       expect(blocks[3].rows[0]).toEqual(["y'", "+", "0"]);
     }
   });
+
+  it("compiles vectors (\\overrightarrow, T_{\\overrightarrow{AB}}), wide accents, matrices, chemistry arrows and nested \\(...\\)", () => {
+    // 1. Standalone vector and vector nested inside subscript (exact user bug report)
+    const vecAst = parseLatexToAst("\\overrightarrow{AB} = (1; -7)");
+    expect(vecAst).toEqual([
+      { type: "accent", kind: "vec", body: [{ type: "text", value: "AB" }] },
+      { type: "text", value: " = (1; -7)" },
+    ]);
+
+    const transAst = parseLatexToAst("T_{\\overrightarrow{AB}}(M)");
+    expect(transAst[0]).toEqual({
+      type: "script",
+      base: [{ type: "text", value: "T" }],
+      sub: [{ type: "accent", kind: "vec", body: [{ type: "text", value: "AB" }] }],
+      sup: undefined,
+    });
+
+    // Bare detection outside $...$ for both `\overrightarrow{AB}` and `T_{\overrightarrow{AB}}`
+    const bareVecSegs = parseInlineSegments(
+      "Cho hai vectơ \\overrightarrow{AB} và phép tịnh tiến T_{\\overrightarrow{AB}}.",
+    );
+    const mathSegs = bareVecSegs.filter((s) => s.type === "inline_math");
+    expect(mathSegs).toHaveLength(2);
+    expect(mathSegs[0].has2DStructure).toBe(true);
+    expect(mathSegs[1].has2DStructure).toBe(true);
+
+    // 2. Wide accents, geometry arc, boxed, cancel, dot/ddot, underline
+    expect(parseLatexToAst("\\widehat{ABC}")[0]).toEqual({
+      type: "accent",
+      kind: "hat",
+      body: [{ type: "text", value: "ABC" }],
+    });
+    expect(parseLatexToAst("\\overset{\\frown}{AB}")[0]).toEqual({
+      type: "accent",
+      kind: "arc",
+      body: [{ type: "text", value: "AB" }],
+    });
+    expect(parseLatexToAst("\\boxed{y = -2}")[0]).toEqual({
+      type: "accent",
+      kind: "boxed",
+      body: [{ type: "text", value: "y = -2" }],
+    });
+    expect(parseLatexToAst("\\ddot{x} + \\underline{v}")[0]).toEqual({
+      type: "accent",
+      kind: "ddot",
+      body: [{ type: "text", value: "x" }],
+    });
+
+    // 3. Extensible arrows, overset/underset, chemistry equilibrium, negated ops, \left./\right., \pmod
+    expect(parseLatexToAst("A \\xrightarrow[\\Delta]{t^\\circ} B")[1]).toEqual({
+      type: "stack",
+      base: [{ type: "text", value: "⟶" }],
+      top: [{ type: "text", value: "t°" }],
+      bottom: [{ type: "text", value: "Δ" }],
+    });
+    expect(parseLatexToAst("a \\not\\in B \\land x \\not= 0")).toEqual([
+      { type: "text", value: "a ∉ B ∧ x ≠ 0" },
+    ]);
+    expect(parseLatexToAst("N_2 + 3H_2 \\rightleftharpoons 2NH_3")).toEqual([
+      { type: "text", value: "N₂ + 3H₂ ⇌ 2NH₃" },
+    ]);
+    expect(parseLatexToAst("\\left\\{ x = 1 \\right.")).toEqual([
+      { type: "text", value: "{ x = 1 " },
+    ]);
+    expect(parseLatexToAst("a \\equiv b \\pmod{n}")).toEqual([
+      { type: "text", value: "a ≡ b (mod n)" },
+    ]);
+
+    // 4. Matrices
+    const matAst = parseLatexToAst("\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}");
+    expect(matAst[0]).toEqual({
+      type: "matrix",
+      delimiter: "paren",
+      rows: [
+        [[{ type: "text", value: "1" }], [{ type: "text", value: "2" }]],
+        [[{ type: "text", value: "3" }], [{ type: "text", value: "4" }]],
+      ],
+    });
+
+    // 5. Inline `\(...\)` containing nested parentheses like `f(x) = (x+1)^2`
+    const nestedParenSegs = parseInlineSegments("Xét \\(f(x) = (x + 1)^2\\) với mọi x.");
+    expect(nestedParenSegs.find((s) => s.type === "inline_math")).toMatchObject({
+      type: "inline_math",
+      raw: "f(x) = (x + 1)^2",
+      formatted: "f(x) = (x + 1)²",
+    });
+  });
 });

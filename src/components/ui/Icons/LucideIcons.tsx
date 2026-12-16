@@ -335,6 +335,33 @@ export function ChevronLeft(props: LucideIconProps) {
   );
 }
 
+export function ChevronUp(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m18 15-6-6-6 6" />
+    </IconBase>
+  );
+}
+
+export function ChevronDown(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Path d="m6 9 6 6 6-6" />
+    </IconBase>
+  );
+}
+
+export function LayoutGrid(props: LucideIconProps) {
+  return (
+    <IconBase {...props}>
+      <Rect width="7" height="7" x="3" y="3" rx="1" />
+      <Rect width="7" height="7" x="14" y="3" rx="1" />
+      <Rect width="7" height="7" x="14" y="14" rx="1" />
+      <Rect width="7" height="7" x="3" y="14" rx="1" />
+    </IconBase>
+  );
+}
+
 export function FileCheck2(props: LucideIconProps) {
   return (
     <IconBase {...props}>

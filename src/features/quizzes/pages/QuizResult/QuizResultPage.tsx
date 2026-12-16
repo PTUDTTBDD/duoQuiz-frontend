@@ -79,6 +79,9 @@ export function QuizResultPage({ quizId, attemptId }: QuizResultPageProps) {
         page: String(source.pageNumber),
         ...(source.bbox ? { bbox: JSON.stringify(source.bbox) } : {}),
         sourceLabel: `Nguồn câu ${questionNumber} · ${source.documentName} · Trang ${source.pageNumber}`,
+        attemptId,
+        questionId: item.questionId,
+        questionNumber: String(questionNumber),
       },
     } as Href);
   };

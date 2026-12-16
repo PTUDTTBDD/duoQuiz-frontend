@@ -23,6 +23,7 @@ const MATHBB_MAP: Record<string, string> = {
   A: "𝔸", B: "𝔹", C: "ℂ", D: "𝔻", E: "𝔼", F: "𝔽", G: "𝔾", H: "ℍ", I: "𝕀",
   J: "𝕁", K: "𝕂", L: "𝕃", M: "𝕄", N: "ℕ", O: "𝕆", P: "ℙ", Q: "ℚ", R: "ℝ",
   S: "𝕊", T: "𝕋", U: "𝕌", V: "𝕍", W: "𝕎", X: "𝕏", Y: "𝕐", Z: "ℤ",
+  k: "𝕜",
 };
 
 const MATHFRAK_MAP: Record<string, string> = {
@@ -32,23 +33,48 @@ const MATHFRAK_MAP: Record<string, string> = {
 };
 
 export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
+  // Negated compound operators first (before matching base operator)
+  [/\\not\s*\\in(?![a-zA-Z])/g, "∉"],
+  [/\\not\s*=/g, "≠"],
+  [/\\not\s*\\equiv(?![a-zA-Z])/g, "≢"],
+  [/\\not\s*\\subseteq(?![a-zA-Z])/g, "⊈"],
+  [/\\not\s*\\subset(?![a-zA-Z])/g, "⊄"],
+  [/\\not\s*\\supseteq(?![a-zA-Z])/g, "⊉"],
+  [/\\not\s*\\supset(?![a-zA-Z])/g, "⊅"],
+  [/\\not\s*\\parallel(?![a-zA-Z])/g, "∦"],
+  [/\\not\s*\\mid(?![a-zA-Z])/g, "∤"],
+
   // Relational algebra, database & binary operators
   [/\\bowtie(?![a-zA-Z])|\\Join(?![a-zA-Z])/g, "⋈"],
   [/\\ltimes(?![a-zA-Z])/g, "⋉"],
   [/\\rtimes(?![a-zA-Z])/g, "⋊"],
   [/\\triangleleft(?![a-zA-Z])/g, "◁"],
   [/\\triangleright(?![a-zA-Z])/g, "▷"],
+  [/\\bigoplus(?![a-zA-Z])/g, "⨁"],
+  [/\\bigotimes(?![a-zA-Z])/g, "⨂"],
+  [/\\bigsqcup(?![a-zA-Z])/g, "⨆"],
+  [/\\bigvee(?![a-zA-Z])/g, "⋁"],
+  [/\\bigwedge(?![a-zA-Z])/g, "⋀"],
   [/\\oplus(?![a-zA-Z])/g, "⊕"],
   [/\\ominus(?![a-zA-Z])/g, "⊖"],
   [/\\otimes(?![a-zA-Z])/g, "⊗"],
   [/\\odot(?![a-zA-Z])/g, "⊙"],
+  [/\\sqcup(?![a-zA-Z])/g, "⊔"],
+  [/\\sqcap(?![a-zA-Z])/g, "⊓"],
+  [/\\sqsubseteq(?![a-zA-Z])/g, "⊑"],
+  [/\\sqsupseteq(?![a-zA-Z])/g, "⊒"],
   [/\\circ(?![a-zA-Z])/g, "∘"],
   [/\\bullet(?![a-zA-Z])/g, "•"],
+  [/\\bigstar(?![a-zA-Z])/g, "★"],
   [/\\star(?![a-zA-Z])/g, "⋆"],
   [/\\ast(?![a-zA-Z])/g, "∗"],
+  [/\\dagger(?![a-zA-Z])/g, "†"],
+  [/\\ddagger(?![a-zA-Z])/g, "‡"],
 
   // Comparisons & arithmetic
   [/\\infty(?![a-zA-Z])/g, "∞"],
+  [/\\nleq(?![a-zA-Z])|\\nleqslant(?![a-zA-Z])/g, "≰"],
+  [/\\ngeq(?![a-zA-Z])|\\ngeqslant(?![a-zA-Z])/g, "≱"],
   [/\\leqslant(?![a-zA-Z])|\\leq?(?![a-zA-Z])/g, "≤"],
   [/\\geqslant(?![a-zA-Z])|\\geq?(?![a-zA-Z])/g, "≥"],
   [/\\neq?(?![a-zA-Z])/g, "≠"],
@@ -57,6 +83,11 @@ export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
   [/\\cong(?![a-zA-Z])/g, "≅"],
   [/\\simeq(?![a-zA-Z])/g, "≃"],
   [/\\sim(?![a-zA-Z])/g, "∼"],
+  [/\\asymp(?![a-zA-Z])/g, "≍"],
+  [/\\doteq(?![a-zA-Z])/g, "≐"],
+  [/\\triangleq(?![a-zA-Z])/g, "≜"],
+  [/\\coloneqq(?![a-zA-Z])/g, "≔"],
+  [/\\eqqcolon(?![a-zA-Z])/g, "≕"],
   [/\\propto(?![a-zA-Z])/g, "∝"],
   [/\\ll(?![a-zA-Z])/g, "≪"],
   [/\\gg(?![a-zA-Z])/g, "≫"],
@@ -77,6 +108,7 @@ export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
   [/\\top(?![a-zA-Z])/g, "⊤"],
   [/\\bot(?![a-zA-Z])/g, "⊥"],
   [/\\vdash(?![a-zA-Z])/g, "⊢"],
+  [/\\dashv(?![a-zA-Z])/g, "⊣"],
   [/\\models(?![a-zA-Z])/g, "⊨"],
   [/\\therefore(?![a-zA-Z])/g, "∴"],
   [/\\because(?![a-zA-Z])/g, "∵"],
@@ -84,14 +116,34 @@ export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
   [/\\nexists(?![a-zA-Z])/g, "∄"],
   [/\\exists(?![a-zA-Z])/g, "∃"],
 
-  // Arrows
+  // Arrows (including Chemistry equilibrium, hooks, negated & harpoons)
   [/\\iff(?![a-zA-Z])|\\Longleftrightarrow(?![a-zA-Z])|\\Leftrightarrow(?![a-zA-Z])/g, "⇔"],
+  [/\\nLeftrightarrow(?![a-zA-Z])/g, "⇎"],
   [/\\implies(?![a-zA-Z])|\\Longrightarrow(?![a-zA-Z])|\\Rightarrow(?![a-zA-Z])/g, "⇒"],
+  [/\\nRightarrow(?![a-zA-Z])/g, "⇏"],
   [/\\Longleftarrow(?![a-zA-Z])|\\Leftarrow(?![a-zA-Z])/g, "⇐"],
+  [/\\nLeftarrow(?![a-zA-Z])/g, "⇍"],
   [/\\longleftrightarrow(?![a-zA-Z])|\\leftrightarrow(?![a-zA-Z])/g, "↔"],
+  [/\\rightleftharpoons(?![a-zA-Z])/g, "⇌"],
+  [/\\leftrightharpoons(?![a-zA-Z])/g, "⇋"],
+  [/\\rightharpoonup(?![a-zA-Z])/g, "⇀"],
+  [/\\rightharpoondown(?![a-zA-Z])/g, "⇁"],
+  [/\\leftharpoonup(?![a-zA-Z])/g, "↼"],
+  [/\\leftharpoondown(?![a-zA-Z])/g, "↽"],
+  [/\\hookrightarrow(?![a-zA-Z])/g, "↪"],
+  [/\\hookleftarrow(?![a-zA-Z])/g, "↩"],
+  [/\\twoheadrightarrow(?![a-zA-Z])/g, "↠"],
+  [/\\twoheadleftarrow(?![a-zA-Z])/g, "↞"],
+  [/\\longmapsto(?![a-zA-Z])/g, "⟼"],
+  [/\\mapsto(?![a-zA-Z])/g, "↦"],
+  [/\\rightsquigarrow(?![a-zA-Z])|\\leadsto(?![a-zA-Z])/g, "⇝"],
+  [/\\nrightarrow(?![a-zA-Z])/g, "↛"],
+  [/\\nleftarrow(?![a-zA-Z])/g, "↚"],
   [/\\longrightarrow(?![a-zA-Z])|\\rightarrow(?![a-zA-Z])|\\to(?![a-zA-Z])/g, "→"],
   [/\\longleftarrow(?![a-zA-Z])|\\leftarrow(?![a-zA-Z])|\\gets(?![a-zA-Z])/g, "←"],
-  [/\\mapsto(?![a-zA-Z])/g, "↦"],
+  [/\\Updownarrow(?![a-zA-Z])/g, "⇕"],
+  [/\\Uparrow(?![a-zA-Z])/g, "⇑"],
+  [/\\Downarrow(?![a-zA-Z])/g, "⇓"],
   [/\\updownarrow(?![a-zA-Z])/g, "↕"],
   [/\\uparrow(?![a-zA-Z])/g, "↑"],
   [/\\downarrow(?![a-zA-Z])/g, "↓"],
@@ -104,7 +156,12 @@ export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
   [/\\notin(?![a-zA-Z])/g, "∉"],
   [/\\in(?![a-zA-Z])/g, "∈"],
   [/\\ni(?![a-zA-Z])/g, "∋"],
+  [/\\subsetneq(?![a-zA-Z])/g, "⊊"],
+  [/\\supsetneq(?![a-zA-Z])/g, "⊋"],
   [/\\nsubseteq(?![a-zA-Z])/g, "⊈"],
+  [/\\nsupseteq(?![a-zA-Z])/g, "⊉"],
+  [/\\nsubset(?![a-zA-Z])/g, "⊄"],
+  [/\\nsupset(?![a-zA-Z])/g, "⊅"],
   [/\\subseteq(?![a-zA-Z])/g, "⊆"],
   [/\\subset(?![a-zA-Z])/g, "⊂"],
   [/\\supseteq(?![a-zA-Z])/g, "⊇"],
@@ -171,26 +228,44 @@ export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
   [/\\rfloor(?![a-zA-Z])/g, "⌋"],
   [/\\lceil(?![a-zA-Z])/g, "⌈"],
   [/\\rceil(?![a-zA-Z])/g, "⌉"],
-  [/\\Vert(?![a-zA-Z])|\\\|/g, "‖"],
-  [/\\vert(?![a-zA-Z])/g, "|"],
+  [/\\lVert(?![a-zA-Z])|\\rVert(?![a-zA-Z])|\\Vert(?![a-zA-Z])|\\\|/g, "‖"],
+  [/\\lvert(?![a-zA-Z])|\\rvert(?![a-zA-Z])|\\vert(?![a-zA-Z])/g, "|"],
+  [/\\nmid(?![a-zA-Z])/g, "∤"],
   [/\\mid(?![a-zA-Z])/g, "∣"],
+  [/\\nparallel(?![a-zA-Z])/g, "∦"],
   [/\\perp(?![a-zA-Z])/g, "⊥"],
   [/\\parallel(?![a-zA-Z])/g, "∥"],
+  [/\\measuredangle(?![a-zA-Z])/g, "∡"],
+  [/\\sphericalangle(?![a-zA-Z])/g, "∢"],
   [/\\angle(?![a-zA-Z])/g, "∠"],
+  [/\\triangledown(?![a-zA-Z])/g, "▽"],
   [/\\triangle(?![a-zA-Z])/g, "△"],
+  [/\\blacksquare(?![a-zA-Z])/g, "■"],
+  [/\\square(?![a-zA-Z])/g, "□"],
+  [/\\lozenge(?![a-zA-Z])|\\diamond(?![a-zA-Z])/g, "◇"],
+  [/\\frown(?![a-zA-Z])/g, "⌢"],
+  [/\\smile(?![a-zA-Z])/g, "⌣"],
+  [/\\checkmark(?![a-zA-Z])/g, "✓"],
   [/\\degree(?![a-zA-Z])/g, "°"],
   [/\\prime(?![a-zA-Z])/g, "′"],
   [/\\ell(?![a-zA-Z])/g, "ℓ"],
   [/\\hbar(?![a-zA-Z])/g, "ℏ"],
+  [/\\imath(?![a-zA-Z])/g, "ı"],
+  [/\\jmath(?![a-zA-Z])/g, "ȷ"],
+  [/\\wp(?![a-zA-Z])/g, "℘"],
   [/\\Re(?![a-zA-Z])/g, "ℜ"],
   [/\\Im(?![a-zA-Z])/g, "ℑ"],
   [/\\aleph(?![a-zA-Z])/g, "ℵ"],
-  [/\\cdots(?![a-zA-Z])|\\ldots(?![a-zA-Z])|\\dots(?![a-zA-Z])/g, "…"],
+  [/\\backslash(?![a-zA-Z])/g, "\\"],
+  [/\\colon(?![a-zA-Z])/g, ":"],
+  [/\\dotsb(?![a-zA-Z])|\\dotsc(?![a-zA-Z])|\\dotsi(?![a-zA-Z])|\\dotsm(?![a-zA-Z])|\\dotso(?![a-zA-Z])|\\cdots(?![a-zA-Z])|\\ldots(?![a-zA-Z])|\\dots(?![a-zA-Z])/g, "…"],
   [/\\vdots(?![a-zA-Z])/g, "⋮"],
   [/\\ddots(?![a-zA-Z])/g, "⋱"],
+  [/\\bmod(?![a-zA-Z])/g, " mod "],
 
-  // Sizing / layout directives & escaped punctuation
-  [/\\(?:left|right|big|Big|bigg|Bigg|displaystyle|textstyle|scriptstyle|limits|nolimits)(?![a-zA-Z])/g, ""],
+  // Sizing / layout directives (strip invisible `\left.` / `\right.` delimiter too!)
+  [/\\(?:left|right)\s*\./g, ""],
+  [/\\(?:left|right|middle|bigl|bigr|bigm|Bigl|Bigr|Bigm|biggl|biggr|biggm|Biggl|Biggr|Biggm|big|Big|bigg|Bigg|displaystyle|textstyle|scriptstyle|scriptscriptstyle|limits|nolimits|rm|bf|it|sf|tt)(?![a-zA-Z])/g, ""],
   [/\\\{/g, "{"],
   [/\\\}/g, "}"],
   [/\\%/g, "%"],
@@ -200,7 +275,7 @@ export const LATEX_SYMBOLS: Array<[RegExp, string]> = [
   [/\\\$/g, "$"],
   [/\\quad(?![a-zA-Z])|\\qquad(?![a-zA-Z])/g, "  "],
   [/\\,|\\;|\\:|\\!|\\ /g, " "],
-  [/\\(lim|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan|sinh|cosh|tanh|log|ln|exp|max|min|sup|inf|arg|deg|det|dim|gcd|lcm|mod|Pr)(?![a-zA-Z])/g, "$1"],
+  [/\\(limsup|liminf|lim|arcsin|arccos|arctan|arsinh|arcosh|artanh|sinh|cosh|tanh|coth|sech|csch|sin|cos|tan|cot|sec|csc|log|ln|exp|max|min|sup|inf|arg|deg|det|dim|gcd|lcm|mod|Pr|ker|hom|rank|tr|diag|span|Var|Cov|sgn|sign|card|dom|ran)(?![a-zA-Z])/g, "$1"],
 ];
 
 export function readBracedGroup(text: string, startIdx: number): { content: string; endIdx: number } | null {
@@ -287,56 +362,49 @@ function replaceSingleArgCommand(
   return out;
 }
 
-function replaceLatexFractions(input: string): string {
+function replaceTwoArgCommand(
+  input: string,
+  commandRegex: RegExp,
+  transform: (first: string, second: string) => string,
+): string {
   let out = input;
   let guard = 0;
-  const fracRe = /\\(?:d|t|c)?frac(?![a-zA-Z])/;
   while (guard < 25) {
     guard += 1;
-    const match = fracRe.exec(out);
+    commandRegex.lastIndex = 0;
+    const match = commandRegex.exec(out);
     if (!match) break;
     const idx = match.index;
     let cursor = idx + match[0].length;
     while (cursor < out.length && out[cursor] === " ") cursor += 1;
-    const numGroup = readBracedGroup(out, cursor);
-    if (!numGroup) break;
-    let denCursor = numGroup.endIdx;
-    while (denCursor < out.length && out[denCursor] === " ") denCursor += 1;
-    const denGroup = readBracedGroup(out, denCursor);
-    if (!denGroup) break;
-
-    const num = formatLatexToUnicode(numGroup.content);
-    const den = formatLatexToUnicode(denGroup.content);
-    const wrappedNum = /[\s+-]/.test(num) ? `(${num})` : num;
-    const wrappedDen = /[\s+-]/.test(den) ? `(${den})` : den;
-    out = `${out.slice(0, idx)}${wrappedNum}/${wrappedDen}${out.slice(denGroup.endIdx)}`;
+    const first = readBracedGroup(out, cursor);
+    if (!first) break;
+    let secondCursor = first.endIdx;
+    while (secondCursor < out.length && out[secondCursor] === " ") secondCursor += 1;
+    const second = readBracedGroup(out, secondCursor);
+    if (!second) break;
+    const replaced = transform(first.content, second.content);
+    out = `${out.slice(0, idx)}${replaced}${out.slice(second.endIdx)}`;
   }
   return out;
 }
 
-function replaceLatexBinom(input: string): string {
-  let out = input;
-  let guard = 0;
-  const binomRe = /\\(?:d|t)?binom(?![a-zA-Z])/;
-  while (guard < 15) {
-    guard += 1;
-    const match = binomRe.exec(out);
-    if (!match) break;
-    const idx = match.index;
-    let cursor = idx + match[0].length;
-    while (cursor < out.length && out[cursor] === " ") cursor += 1;
-    const nGroup = readBracedGroup(out, cursor);
-    if (!nGroup) break;
-    let kCursor = nGroup.endIdx;
-    while (kCursor < out.length && out[kCursor] === " ") kCursor += 1;
-    const kGroup = readBracedGroup(out, kCursor);
-    if (!kGroup) break;
+function replaceLatexFractions(input: string): string {
+  return replaceTwoArgCommand(input, /\\(?:d|t|c)?frac(?![a-zA-Z])/g, (numRaw, denRaw) => {
+    const num = formatLatexToUnicode(numRaw);
+    const den = formatLatexToUnicode(denRaw);
+    const wrappedNum = /[\s+-]/.test(num) ? `(${num})` : num;
+    const wrappedDen = /[\s+-]/.test(den) ? `(${den})` : den;
+    return `${wrappedNum}/${wrappedDen}`;
+  });
+}
 
-    const n = formatLatexToUnicode(nGroup.content);
-    const k = formatLatexToUnicode(kGroup.content);
-    out = `${out.slice(0, idx)}C(${n}, ${k})${out.slice(kGroup.endIdx)}`;
-  }
-  return out;
+function replaceLatexBinom(input: string): string {
+  return replaceTwoArgCommand(input, /\\(?:d|t)?binom(?![a-zA-Z])/g, (nRaw, kRaw) => {
+    const n = formatLatexToUnicode(nRaw);
+    const k = formatLatexToUnicode(kRaw);
+    return `C(${n}, ${k})`;
+  });
 }
 
 function replaceLatexSqrt(input: string): string {
@@ -373,6 +441,29 @@ function applyCombiningAccent(text: string, mark: string): string {
 export function preprocessLatexCore(rawLatex: string): string {
   let text = rawLatex.trim();
 
+  // Strip color directives & spacing macros
+  text = replaceTwoArgCommand(text, /\\textcolor(?![a-zA-Z])/g, (_color, body) =>
+    formatLatexToUnicode(body),
+  );
+  text = replaceSingleArgCommand(
+    text,
+    /\\(?:color|hspace|vspace|phantom|hphantom|vphantom)(?![a-zA-Z])/g,
+    () => "",
+  );
+  text = replaceSingleArgCommand(text, /\\pmod(?![a-zA-Z])/g, (inner) =>
+    ` (mod ${formatLatexToUnicode(inner)})`,
+  );
+
+  // Overset / Underset / Stackrel fallback for Unicode string export
+  text = replaceTwoArgCommand(text, /\\(?:overset|stackrel)(?![a-zA-Z])/g, (top, base) => {
+    const cleanTop = top.trim();
+    if (cleanTop === "\\frown") return `${formatLatexToUnicode(base)}\u0311`;
+    return `${formatLatexToUnicode(base)}(${formatLatexToUnicode(top)})`;
+  });
+  text = replaceTwoArgCommand(text, /\\underset(?![a-zA-Z])/g, (_bot, base) =>
+    formatLatexToUnicode(base),
+  );
+
   text = replaceSingleArgCommand(text, /\\(?:mathcal|mathscr)(?![a-zA-Z])/g, (inner) =>
     mapFontLetters(formatLatexToUnicode(inner), MATHCAL_MAP),
   );
@@ -384,27 +475,38 @@ export function preprocessLatexCore(rawLatex: string): string {
   );
   text = replaceSingleArgCommand(
     text,
-    /\\(?:text|textrm|textsf|texttt|textbf|textit|mathrm|mathbf|mathit|mathsf|mathtt|operatorname|bm|boldsymbol|underline)(?![a-zA-Z])/g,
+    /\\(?:text|textrm|textsf|texttt|textbf|textit|mbox|hbox|emph|ensuremath|mathrm|mathbf|mathit|mathsf|mathtt|operatorname|bm|boldsymbol|underline|boxed|cancel|overbrace|underbrace)(?![a-zA-Z])/g,
     (inner) => formatLatexToUnicode(inner),
   );
 
   text = replaceSingleArgCommand(text, /\\(?:overline|bar)(?![a-zA-Z])/g, (inner) =>
     applyCombiningAccent(inner, "\u0304"),
   );
-  text = replaceSingleArgCommand(text, /\\hat(?![a-zA-Z])/g, (inner) =>
+  text = replaceSingleArgCommand(text, /\\(?:widehat|hat)(?![a-zA-Z])/g, (inner) =>
     applyCombiningAccent(inner, "\u0302"),
   );
-  text = replaceSingleArgCommand(text, /\\tilde(?![a-zA-Z])/g, (inner) =>
+  text = replaceSingleArgCommand(text, /\\(?:widetilde|tilde)(?![a-zA-Z])/g, (inner) =>
     applyCombiningAccent(inner, "\u0303"),
   );
-  text = replaceSingleArgCommand(text, /\\vec(?![a-zA-Z])/g, (inner) =>
-    applyCombiningAccent(inner, "\u20D7"),
+  text = replaceSingleArgCommand(
+    text,
+    /\\(?:overrightarrow|overleftarrow|overleftrightarrow|vec)(?![a-zA-Z])/g,
+    (inner) => applyCombiningAccent(inner, "\u20D7"),
+  );
+  text = replaceSingleArgCommand(text, /\\(?:wideparen|overarc)(?![a-zA-Z])/g, (inner) =>
+    applyCombiningAccent(inner, "\u0311"),
   );
   text = replaceSingleArgCommand(text, /\\dot(?![a-zA-Z])/g, (inner) =>
     applyCombiningAccent(inner, "\u0307"),
   );
   text = replaceSingleArgCommand(text, /\\ddot(?![a-zA-Z])/g, (inner) =>
     applyCombiningAccent(inner, "\u0308"),
+  );
+  text = replaceSingleArgCommand(text, /\\xrightarrow(?![a-zA-Z])/g, (inner) =>
+    ` →(${formatLatexToUnicode(inner)}) `,
+  );
+  text = replaceSingleArgCommand(text, /\\xleftarrow(?![a-zA-Z])/g, (inner) =>
+    ` ←(${formatLatexToUnicode(inner)}) `,
   );
 
   text = replaceLatexFractions(text);
@@ -439,4 +541,3 @@ export function formatLatexToUnicode(rawLatex: string): string {
 
   return text.replace(/\s{2,}/g, " ").trim();
 }
-
