@@ -1,5 +1,5 @@
 import { Platform, StyleSheet, type TextStyle } from "react-native";
-import { MATH_FONT_FAMILY, MATH_FONT_FAMILY_BOLD } from "@/theme/fonts";
+import { MATH_FONT_FAMILY } from "@/theme/fonts";
 
 const MONO_FONT = Platform.select({
   ios: "Menlo",
@@ -14,6 +14,7 @@ export const styles = StyleSheet.create({
   paragraph: {
     fontSize: 15,
     lineHeight: 23,
+    includeFontPadding: false,
   },
   flowParagraph: {
     flexDirection: "row",
@@ -34,14 +35,22 @@ export const styles = StyleSheet.create({
   },
   inlineMath: {
     fontFamily: MATH_FONT_FAMILY,
-    fontSize: 18,
+    fontSize: 17,
+    lineHeight: 23,
     fontWeight: "400",
+    includeFontPadding: false,
+  },
+  mathPartText: {
+    fontFamily: MATH_FONT_FAMILY,
+    fontWeight: "400",
+    includeFontPadding: false,
   },
   mathSup: {
     fontFamily: MATH_FONT_FAMILY,
     fontSize: 13,
     lineHeight: 15,
     fontWeight: "400",
+    includeFontPadding: false,
     ...(Platform.OS === "web"
       ? ({ verticalAlign: "super" } as unknown as TextStyle)
       : {}),
@@ -51,6 +60,7 @@ export const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 15,
     fontWeight: "400",
+    includeFontPadding: false,
     ...(Platform.OS === "web"
       ? ({ verticalAlign: "sub" } as unknown as TextStyle)
       : {}),
@@ -78,11 +88,12 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   mathBlockText: {
-    fontFamily: MATH_FONT_FAMILY_BOLD,
+    fontFamily: MATH_FONT_FAMILY,
     fontSize: 19,
     fontWeight: "400",
     lineHeight: 26,
     textAlign: "center",
+    includeFontPadding: false,
   },
   fractionBox: {
     alignItems: "center",

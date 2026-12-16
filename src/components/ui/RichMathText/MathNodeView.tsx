@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { MATH_FONT_FAMILY } from "@/theme/fonts";
-import type { MathNode } from "./math-ast";
+import type { MathAccentKind, MathNode, MatrixDelimiter } from "./math-ast";
 
 export type MathRenderSize = "display" | "inline" | "compact" | "script";
 
@@ -34,6 +34,256 @@ interface MathNodesViewProps {
   nodes: MathNode[];
   color: string;
   size?: MathRenderSize;
+}
+
+function renderTopArrowAccent(
+  kind: "vec" | "lvec" | "lrvec",
+  color: string,
+  compact: boolean,
+) {
+  const arrowHeight = compact ? 5 : 7;
+  const headWidth = compact ? 4.5 : 6;
+  const shaftThickness = compact ? 1 : 1.2;
+
+  return (
+    <View style={[styles.arrowAccentRow, { height: arrowHeight }]}>
+      {kind === "lvec" || kind === "lrvec" ? (
+        <Svg
+          width={headWidth}
+          height={arrowHeight}
+          viewBox="0 0 6 7"
+          style={styles.arrowHeadLeft}
+        >
+          <Path
+            d="M 5.2 1 L 1 3.5 L 5.2 6"
+            fill="none"
+            stroke={color}
+            strokeWidth={1.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      ) : null}
+      <View
+        style={[
+          styles.arrowShaft,
+          { height: shaftThickness, backgroundColor: color },
+        ]}
+      />
+      {kind === "vec" || kind === "lrvec" ? (
+        <Svg
+          width={headWidth}
+          height={arrowHeight}
+          viewBox="0 0 6 7"
+          style={styles.arrowHeadRight}
+        >
+          <Path
+            d="M 0.8 1 L 5 3.5 L 0.8 6"
+            fill="none"
+            stroke={color}
+            strokeWidth={1.25}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </Svg>
+      ) : null}
+    </View>
+  );
+}
+
+function renderAccentNode(
+  kind: MathAccentKind,
+  body: MathNode[],
+  color: string,
+  size: MathRenderSize,
+  key: string,
+) {
+  const isCompact = size === "script" || size === "compact";
+
+  if (kind === "overline") {
+    return (
+      <View key={key} style={[styles.overlineBox, { borderTopColor: color }]}>
+        <MathNodesView nodes={body} color={color} size={size} />
+      </View>
+    );
+  }
+
+  if (kind === "underline") {
+    return (
+      <View key={key} style={[styles.underlineBox, { borderBottomColor: color }]}>
+        <MathNodesView nodes={body} color={color} size={size} />
+      </View>
+    );
+  }
+
+  if (kind === "boxed") {
+    return (
+      <View key={key} style={[styles.boxedNode, { borderColor: color }]}>
+        <MathNodesView nodes={body} color={color} size={size} />
+      </View>
+    );
+  }
+
+  if (kind === "cancel") {
+    return (
+      <View key={key} style={styles.cancelBox}>
+        <MathNodesView nodes={body} color={color} size={size} />
+        <Svg
+          pointerEvents="none"
+          width="100%"
+          height="100%"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+          style={styles.cancelOverlay}
+        >
+          <Path
+            d="M 2 96 L 98 4"
+            fill="none"
+            stroke={color}
+            strokeWidth={4}
+            strokeLinecap="round"
+          />
+        </Svg>
+      </View>
+    );
+  }
+
+  // Symmetric bottom padding keeps the base text horizontally aligned with surrounding text in alignItems:"center" rows
+  const topOrnamentPad = isCompact ? 4 : 6;
+
+  if (kind === "vec" || kind === "lvec" || kind === "lrvec") {
+    return (
+      <View key={key} style={[styles.accentBox, { paddingBottom: topOrnamentPad }]}>
+        <View style={styles.accentTopTrack}>
+          {renderTopArrowAccent(kind, color, isCompact)}
+        </View>
+        <MathNodesView nodes={body} color={color} size={size} />
+      </View>
+    );
+  }
+
+  if (kind === "hat" || kind === "tilde" || kind === "arc") {
+    const svgHeight = isCompact ? 5 : 7;
+    const pathD =
+      kind === "hat"
+        ? "M 1 6 L 18 1.2 L 35 6"
+        : kind === "tilde"
+          ? "M 1 4.8 C 9 0.6, 13 0.6, 18 3.2 C 23 5.8, 27 5.8, 35 1.6"
+          : "M 1 6 Q 18 0.4 35 6";
+    return (
+      <View key={key} style={[styles.accentBox, { paddingBottom: topOrnamentPad }]}>
+        <View style={styles.accentTopTrack}>
+          <Svg
+            width="100%"
+            height={svgHeight}
+            viewBox="0 0 36 7"
+            preserveAspectRatio="none"
+          >
+            <Path
+              d={pathD}
+              fill="none"
+              stroke={color}
+              strokeWidth={1.35}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Svg>
+        </View>
+        <MathNodesView nodes={body} color={color} size={size} />
+      </View>
+    );
+  }
+
+  // dot / ddot
+  const dotSize = isCompact ? 2.2 : 3;
+  return (
+    <View key={key} style={[styles.accentBox, { paddingBottom: isCompact ? 3 : 4 }]}>
+      <View style={styles.dotsRow}>
+        <View
+          style={{
+            width: dotSize,
+            height: dotSize,
+            borderRadius: dotSize,
+            backgroundColor: color,
+          }}
+        />
+        {kind === "ddot" ? (
+          <View
+            style={{
+              width: dotSize,
+              height: dotSize,
+              borderRadius: dotSize,
+              backgroundColor: color,
+            }}
+          />
+        ) : null}
+      </View>
+      <MathNodesView nodes={body} color={color} size={size} />
+    </View>
+  );
+}
+
+function renderMatrixDelimiter(
+  delimiter: MatrixDelimiter,
+  side: "left" | "right",
+  height: number,
+  color: string,
+) {
+  if (delimiter === "none") return null;
+
+  if (delimiter === "pipe") {
+    return (
+      <View
+        style={{
+          width: 1.4,
+          height,
+          backgroundColor: color,
+          marginHorizontal: 3,
+        }}
+      />
+    );
+  }
+
+  if (delimiter === "double_pipe") {
+    return (
+      <View style={[styles.doublePipe, { height }]}>
+        <View style={{ width: 1.3, height, backgroundColor: color }} />
+        <View style={{ width: 1.3, height, backgroundColor: color }} />
+      </View>
+    );
+  }
+
+  if (delimiter === "bracket") {
+    const d = side === "left" ? "M 8 1.5 L 2 1.5 L 2 58.5 L 8 58.5" : "M 2 1.5 L 8 1.5 L 8 58.5 L 2 58.5";
+    return (
+      <Svg width={10} height={height} viewBox="0 0 10 60" preserveAspectRatio="none">
+        <Path d={d} fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    );
+  }
+
+  if (delimiter === "brace") {
+    const d =
+      side === "left"
+        ? "M 10 2 C 5 2, 5 6, 5 12 L 5 24 C 5 28, 3 30, 1 30 C 3 30, 5 32, 5 36 L 5 48 C 5 54, 5 58, 10 58"
+        : "M 2 2 C 7 2, 7 6, 7 12 L 7 24 C 7 28, 9 30, 11 30 C 9 30, 7 32, 7 36 L 7 48 C 7 54, 7 58, 2 58";
+    return (
+      <Svg width={12} height={height} viewBox="0 0 12 60" preserveAspectRatio="none">
+        <Path d={d} fill="none" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
+      </Svg>
+    );
+  }
+
+  // paren
+  const d =
+    side === "left"
+      ? "M 8.5 2 C 2 16, 2 44, 8.5 58"
+      : "M 1.5 2 C 8 16, 8 44, 1.5 58";
+  return (
+    <Svg width={10} height={height} viewBox="0 0 10 60" preserveAspectRatio="none">
+      <Path d={d} fill="none" stroke={color} strokeWidth={1.4} strokeLinecap="round" />
+    </Svg>
+  );
 }
 
 function renderSingleNode(
@@ -234,11 +484,39 @@ function renderSingleNode(
     }
 
     case "overline":
+      return renderAccentNode("overline", node.body, color, size, key);
+
+    case "accent":
+      return renderAccentNode(node.kind, node.body, color, size, key);
+
+    case "stack": {
+      const labelSize = scriptChildSize(size);
+      const hasTop = Boolean(node.top && node.top.length > 0);
+      const hasBottom = Boolean(node.bottom && node.bottom.length > 0);
+      const labelHeight = Math.max(0, LINE_HEIGHT_BY_TIER[labelSize] - 2);
       return (
-        <View key={key} style={[styles.overlineBox, { borderTopColor: color }]}>
-          <MathNodesView nodes={node.body} color={color} size={size} />
+        <View
+          key={key}
+          style={[
+            styles.stackedOpBox,
+            hasTop && !hasBottom ? { paddingBottom: labelHeight } : null,
+            hasBottom && !hasTop ? { paddingTop: labelHeight } : null,
+          ]}
+        >
+          {hasTop ? (
+            <View style={styles.stackTop}>
+              <MathNodesView nodes={node.top!} color={color} size={labelSize} />
+            </View>
+          ) : null}
+          <MathNodesView nodes={node.base} color={color} size={size} />
+          {hasBottom ? (
+            <View style={styles.stackBottom}>
+              <MathNodesView nodes={node.bottom!} color={color} size={labelSize} />
+            </View>
+          ) : null}
         </View>
       );
+    }
 
     case "script": {
       const sSize = scriptChildSize(size);
@@ -287,7 +565,16 @@ function renderSingleNode(
                 <MathNodesView nodes={row.expr} color={color} size={rowSize} />
                 {row.cond && row.cond.length > 0 ? (
                   <>
-                    <Text style={[styles.mathText, { color, fontSize: FONT_SIZE_BY_TIER[rowSize] }]}>
+                    <Text
+                      style={[
+                        styles.mathText,
+                        {
+                          color,
+                          fontSize: FONT_SIZE_BY_TIER[rowSize],
+                          lineHeight: LINE_HEIGHT_BY_TIER[rowSize],
+                        },
+                      ]}
+                    >
                       {",  "}
                     </Text>
                     <MathNodesView nodes={row.cond} color={color} size={rowSize} />
@@ -296,6 +583,28 @@ function renderSingleNode(
               </View>
             ))}
           </View>
+        </View>
+      );
+    }
+
+    case "matrix": {
+      const cellSize = nextChildSize(size);
+      const delimHeight = Math.max(32, node.rows.length * 24);
+      return (
+        <View key={key} style={styles.matrixRow}>
+          {renderMatrixDelimiter(node.delimiter, "left", delimHeight, color)}
+          <View style={styles.matrixGrid}>
+            {node.rows.map((row, rIdx) => (
+              <View key={`${key}-mr-${rIdx}`} style={styles.matrixLine}>
+                {row.map((cell, cIdx) => (
+                  <View key={`${key}-mc-${rIdx}-${cIdx}`} style={styles.matrixCell}>
+                    <MathNodesView nodes={cell} color={color} size={cellSize} />
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+          {renderMatrixDelimiter(node.delimiter, "right", delimHeight, color)}
         </View>
       );
     }
@@ -355,6 +664,7 @@ const styles = StyleSheet.create({
   mathText: {
     fontFamily: MATH_FONT_FAMILY,
     fontWeight: "400",
+    includeFontPadding: false,
   },
   fracBox: {
     alignItems: "center",
@@ -385,6 +695,12 @@ const styles = StyleSheet.create({
   },
   bigopSub: {
     marginTop: -3,
+  },
+  stackTop: {
+    marginBottom: -2,
+  },
+  stackBottom: {
+    marginTop: -2,
   },
   integralRow: {
     flexDirection: "row",
@@ -436,6 +752,63 @@ const styles = StyleSheet.create({
     paddingTop: 1,
     paddingHorizontal: 1,
   },
+  underlineBox: {
+    borderBottomWidth: 1.2,
+    paddingBottom: 1,
+    paddingHorizontal: 1,
+  },
+  boxedNode: {
+    borderWidth: 1.25,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    marginHorizontal: 2,
+  },
+  cancelBox: {
+    position: "relative",
+    paddingHorizontal: 2,
+  },
+  cancelOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  accentBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginHorizontal: 1,
+  },
+  accentTopTrack: {
+    width: "100%",
+    minWidth: 10,
+    marginBottom: -2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  arrowAccentRow: {
+    width: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  arrowShaft: {
+    flex: 1,
+    minWidth: 6,
+  },
+  arrowHeadRight: {
+    marginLeft: -2,
+  },
+  arrowHeadLeft: {
+    marginRight: -2,
+  },
+  dotsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2.5,
+    marginBottom: -1,
+  },
   scriptRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -454,14 +827,39 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginHorizontal: 3,
+    gap: 3,
   },
   casesBody: {
-    marginLeft: 4,
-    gap: 4,
+    gap: 3,
   },
   caseLine: {
     flexDirection: "row",
     alignItems: "center",
   },
+  matrixRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginHorizontal: 3,
+    gap: 3,
+  },
+  doublePipe: {
+    flexDirection: "row",
+    gap: 2,
+    marginHorizontal: 3,
+  },
+  matrixGrid: {
+    gap: 4,
+    paddingHorizontal: 3,
+  },
+  matrixLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+    gap: 10,
+  },
+  matrixCell: {
+    alignItems: "center",
+    justifyContent: "center",
+    minWidth: 14,
+  },
 });
-

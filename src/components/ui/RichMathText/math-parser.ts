@@ -134,21 +134,28 @@ function buildInlineMathSegment(raw: string): InlineSegment {
   };
 }
 
+// Supports up to 1 level of nested braces so bare expressions like `T_{\overrightarrow{AB}}` or `\frac{\sqrt{2}}{2}` match cleanly
+const NESTED_BRACE = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
+
 const BARE_LATEX_COMMAND_REGEX = new RegExp(
   [
-    // 2-argument commands: \frac{a}{b}, \dfrac{a}{b}, \binom{n}{k}
-    String.raw`\\(?:d|t|c)?(?:frac|binom)\s*\{[^{}]*\}\s*\{[^{}]*\}`,
-    // \sqrt[n]{x} or \sqrt{x}
-    String.raw`\\sqrt(?:\[[^\]]*\])?\s*\{[^{}]*\}`,
+    // Bare token with braced script containing a LaTeX command (e.g. T_{\overrightarrow{AB}})
+    String.raw`[A-Za-z0-9](?:_${NESTED_BRACE}|\^${NESTED_BRACE}){1,2}`,
+    // 2-argument commands: \frac{a}{b}, \dfrac{a}{b}, \binom{n}{k}, \overset{a}{b}, \underset{a}{b}, \stackrel{a}{b}, \textcolor{c}{x}
+    String.raw`\\(?:(?:d|t|c)?(?:frac|binom)|overset|underset|stackrel|textcolor)\s*${NESTED_BRACE}\s*${NESTED_BRACE}`,
+    // \sqrt[n]{x} or \sqrt{x}, \xrightarrow[sub]{sup}, \xleftarrow[sub]{sup}
+    String.raw`\\(?:sqrt|xrightarrow|xleftarrow)(?:\[[^\]]*\])?\s*${NESTED_BRACE}`,
     // \lim_{...}, \sum_{...}^{...}, \prod_{...}^{...}, \int_{...}^{...}
-    String.raw`\\(?:lim|sum|prod|coprod|bigcup|bigcap|iiint|iint|oint|int)(?![a-zA-Z])(?:\s*(?:\\limits|\\nolimits))?(?:\s*(?:_\{[^{}]*\}|\^\{[^{}]*\}|_[a-zA-Z0-9]|\^[a-zA-Z0-9])){1,2}`,
-    // 1-argument math/font/accent commands
-    String.raw`\\(?:mathcal|mathscr|mathbb|mathfrak|mathbf|mathit|mathrm|mathsf|mathtt|operatorname|overline|underline|bar|hat|tilde|vec|dot|ddot)\s*\{[^{}]*\}`,
-    // Bare LaTeX set braces / sizing delimiters outside $...$ (e.g. \{ \sigma, \pi \}, \left(, \right))
-    String.raw`\\(?:left|right)\s*(?:\\\{|\\\}|[()[\]|.])`,
+    String.raw`\\(?:lim|sum|prod|coprod|bigcup|bigcap|bigoplus|bigotimes|bigsqcup|iiint|iint|oint|int)(?![a-zA-Z])(?:\s*(?:\\limits|\\nolimits))?(?:\s*(?:_${NESTED_BRACE}|\^${NESTED_BRACE}|_[a-zA-Z0-9]|\^[a-zA-Z0-9])){1,2}`,
+    // 1-argument math/font/accent/vector commands
+    String.raw`\\(?:overrightarrow|overleftarrow|overleftrightarrow|widehat|widetilde|wideparen|overarc|overline|underline|overbrace|underbrace|boxed|cancel|mathcal|mathscr|mathbb|mathfrak|mathbf|mathit|mathrm|mathsf|mathtt|operatorname|text|textrm|textbf|textit|mbox|pmod|bar|hat|tilde|vec|dot|ddot)\s*${NESTED_BRACE}(?:\s*(?:_${NESTED_BRACE}|\^${NESTED_BRACE}|_[a-zA-Z0-9]|\^[a-zA-Z0-9]))?`,
+    // Negated compound operators
+    String.raw`\\not\s*(?:\\in|\\equiv|\\subseteq|\\subset|\\supseteq|\\supset|\\parallel|\\mid|=)`,
+    // Bare LaTeX set braces / sizing delimiters outside $...$ (e.g. \{ \sigma, \pi \}, \left(, \right.)
+    String.raw`\\(?:left|right|middle)\s*(?:\\\{|\\\}|[()[\]|.])`,
     String.raw`\\\{|\\\}`,
-    // Known Greek, relational algebra, logic, calculus & set symbols (with optional attached _ / ^ script)
-    String.raw`\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|varkappa|lambda|mu|nu|xi|omicron|pi|varpi|rho|varrho|sigma|varsigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|bowtie|Join|ltimes|rtimes|triangleleft|triangleright|infty|leqslant|leq?|geqslant|geq?|neq?|approx|equiv|cong|simeq|sim|propto|pm|mp|times|cdot|div|forall|nexists|exists|partial|nabla|iiint|iint|oint|int|sum|prod|bigcup|bigcap|cup|cap|nsubseteq|subseteq|subset|supseteq|supset|notin|in|ni|emptyset|varnothing|setminus|Longleftrightarrow|Leftrightarrow|iff|Longrightarrow|Rightarrow|implies|Longleftarrow|Leftarrow|longleftrightarrow|leftrightarrow|longrightarrow|rightarrow|to|longleftarrow|leftarrow|mapsto|land|lor|wedge|vee|neg|lnot|top|bot|vdash|models|langle|rangle|lfloor|rfloor|lceil|rceil|cdots|ldots|dots|circ|oplus|ominus|otimes|perp|parallel|angle|triangle)(?![a-zA-Z])(?:_\{[^{}]*\}|\^\{[^{}]*\}|_[a-zA-Z0-9]|\^[a-zA-Z0-9])?`,
+    // Known Greek, relational algebra, logic, calculus, chemistry & set symbols (with optional attached _ / ^ script)
+    String.raw`\\(?:alpha|beta|gamma|delta|epsilon|varepsilon|zeta|eta|theta|vartheta|iota|kappa|varkappa|lambda|mu|nu|xi|omicron|pi|varpi|rho|varrho|sigma|varsigma|tau|upsilon|phi|varphi|chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega|bowtie|Join|ltimes|rtimes|triangleleft|triangleright|infty|nleqslant|nleq|ngeqslant|ngeq|leqslant|leq?|geqslant|geq?|neq?|approx|equiv|cong|simeq|sim|asymp|doteq|triangleq|coloneqq|eqqcolon|propto|pm|mp|times|cdot|div|forall|nexists|exists|partial|nabla|iiint|iint|oint|int|sum|prod|coprod|bigcup|bigcap|bigoplus|bigotimes|bigsqcup|cup|cap|subsetneq|supsetneq|nsubseteq|nsupseteq|nsubset|nsupset|subseteq|subset|supseteq|supset|notin|in|ni|emptyset|varnothing|setminus|Longleftrightarrow|Leftrightarrow|nLeftrightarrow|iff|Longrightarrow|Rightarrow|nRightarrow|implies|Longleftarrow|Leftarrow|nLeftarrow|longleftrightarrow|leftrightarrow|rightleftharpoons|leftrightharpoons|hookrightarrow|hookleftarrow|twoheadrightarrow|twoheadleftarrow|longmapsto|mapsto|rightsquigarrow|leadsto|nrightarrow|nleftarrow|longrightarrow|rightarrow|to|longleftarrow|leftarrow|gets|Updownarrow|Uparrow|Downarrow|updownarrow|uparrow|downarrow|searrow|nearrow|swarrow|nwarrow|land|lor|wedge|vee|neg|lnot|top|bot|vdash|dashv|models|therefore|because|langle|rangle|lfloor|rfloor|lceil|rceil|lVert|rVert|Vert|lvert|rvert|vert|cdots|ldots|dots|vdots|ddots|circ|oplus|ominus|otimes|odot|nparallel|parallel|nmid|mid|perp|measuredangle|sphericalangle|angle|triangledown|triangle|blacksquare|square|lozenge|diamond|degree|prime|ell|hbar|Re|Im|aleph|bmod)(?![a-zA-Z])(?:_${NESTED_BRACE}|\^${NESTED_BRACE}|_[a-zA-Z0-9]|\^[a-zA-Z0-9])?`,
   ].join("|"),
   "g",
 );
@@ -160,11 +167,16 @@ function pushTextWithBareLatexDetection(segments: InlineSegment[], plainText: st
   let match: RegExpExecArray | null;
 
   while ((match = BARE_LATEX_COMMAND_REGEX.exec(plainText)) !== null) {
+    const matched = match[0];
+    // Avoid falsely capturing plain non-LaTeX text like `a_b` unless it contains a backslash or explicit braced script
+    if (!matched.includes("\\") && !matched.includes("{")) {
+      continue;
+    }
     if (match.index > lastIdx) {
       segments.push({ type: "text", value: plainText.slice(lastIdx, match.index) });
     }
-    segments.push(buildInlineMathSegment(match[0]));
-    lastIdx = match.index + match[0].length;
+    segments.push(buildInlineMathSegment(matched));
+    lastIdx = match.index + matched.length;
   }
 
   if (lastIdx < plainText.length) {
@@ -174,7 +186,8 @@ function pushTextWithBareLatexDetection(segments: InlineSegment[], plainText: st
 
 export function parseInlineSegments(line: string): InlineSegment[] {
   const segments: InlineSegment[] = [];
-  const tokenRegex = /(\$(?!\$)[^$\n]+\$|\\\([^)\n]+\\\)|`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
+  // Use negative lookahead `(?!\\\))` inside `\(...\)` so nested parentheses like `\(f(x) = (x+1)^2\)` match intact!
+  const tokenRegex = /(\$(?!\$)[^$\n]+\$|\\\((?:(?!\\\))[^\n])+\\\)|`[^`\n]+`|\*\*[^*\n]+\*\*)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
 
@@ -236,7 +249,8 @@ export function parseRichMathBlocks(input: string): RichBlock[] {
   if (!normalized) return [];
 
   const blocks: RichBlock[] = [];
-  const blockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```|\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]/g;
+  const blockRegex =
+    /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```|\$\$([\s\S]*?)\$\$|\\\[([\s\S]*?)\\\]|(\\begin\{(?:cases|dcases|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|matrix|aligned|align\*?|gather|gathered)\}[\s\S]*?\\end\{(?:cases|dcases|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|matrix|aligned|align\*?|gather|gathered)\})/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
 
@@ -277,7 +291,7 @@ export function parseRichMathBlocks(input: string): RichBlock[] {
         content: (match[2] ?? "").replace(/\n$/, ""),
       });
     } else {
-      const raw = (match[3] ?? match[4] ?? "").trim();
+      const raw = (match[3] ?? match[4] ?? match[5] ?? "").trim();
       blocks.push({
         type: "math_block",
         raw,

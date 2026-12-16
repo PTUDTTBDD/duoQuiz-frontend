@@ -28,7 +28,11 @@ function renderMathParts(parts: MathInlinePart[], mathColor: string, keyPrefix: 
         </Text>
       );
     }
-    return <Text key={`${keyPrefix}-txt-${pIdx}`}>{part.value}</Text>;
+    return (
+      <Text key={`${keyPrefix}-txt-${pIdx}`} style={styles.mathPartText}>
+        {part.value}
+      </Text>
+    );
   });
 }
 
