@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, type Href } from "expo-router";
@@ -16,6 +16,7 @@ import { QuestionMediaGallery } from "@/components/ui/QuestionMediaGallery/Quest
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { RichMathText } from "@/components/ui/RichMathText/RichMathText";
 import type { RecordedAttemptAnswer } from "@/features/quizzes/api/quizzes.api";
+import { QuizQuestionPalette } from "@/features/quizzes/components/QuizQuestionPalette/QuizQuestionPalette";
 import {
   useAttemptQuery,
   useCompleteAttemptMutation,
@@ -49,8 +50,10 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
 
   const attempt = attemptQuery.data?.attempt;
   const questions = useMemo(() => attemptQuery.data?.questions ?? [], [attemptQuery.data?.questions]);
+  const questionIds = useMemo(() => questions.map((q) => q.id), [questions]);
 
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [paletteExpanded, setPaletteExpanded] = useState(false);
   const [answersByQuestion, setAnswersByQuestion] = useState<
     Record<string, RecordedAttemptAnswer>
   >({});
@@ -61,6 +64,11 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
     timerMinutes >= 5 ? timerMinutes * 60 : null
   );
   const autoSubmittedRef = useRef(false);
+  const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    scrollViewRef.current?.scrollTo({ y: 0, animated: false });
+  }, [currentIndex]);
 
   // Sync recorded answers if user reloads an in-progress attempt
   useEffect(() => {
@@ -136,6 +144,14 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
   const answeredCount = Object.keys(answersByQuestion).length;
   const isImmediate = attempt?.mode === "IMMEDIATE";
   const isLastQuestion = currentIndex === questions.length - 1;
+
+  const handleRequestSubmit = useCallback(() => {
+    if (answeredCount < questions.length) {
+      setSubmitModalVisible(true);
+    } else {
+      void handleCompleteAttempt();
+    }
+  }, [answeredCount, handleCompleteAttempt, questions.length]);
 
   const handleSelectOption = async (optionIndex: number) => {
     if (!currentQuestion || !attempt || submitMutation.isPending) return;
@@ -273,10 +289,12 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
         />
       </View>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.bodyContainer}>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
         <ResponsiveContainer variant="content">
           {actionError ? (
             <InfoCallout tone="error" body={actionError} style={styles.callout} />
@@ -416,50 +434,22 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
               </Text>
             </View>
           ) : null}
-
-          {!isImmediate && questions.length > 1 ? (
-            <View style={styles.navStrip}>
-              {questions.map((q, idx) => {
-                const isCurrent = idx === currentIndex;
-                const isDone = Boolean(answersByQuestion[q.id]);
-                return (
-                  <Pressable
-                    key={q.id}
-                    accessibilityRole="button"
-                    onPress={() => setCurrentIndex(idx)}
-                    style={[
-                      styles.navDot,
-                      {
-                        backgroundColor: isCurrent
-                          ? colors.primary
-                          : isDone
-                            ? colors.primarySoft
-                            : colors.surface,
-                        borderColor: isCurrent || isDone ? colors.primary : colors.border,
-                      },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.navDotText,
-                        {
-                          color: isCurrent
-                            ? colors.onPrimary
-                            : isDone
-                              ? colors.primaryDark
-                              : colors.textSecondary,
-                        },
-                      ]}
-                    >
-                      {idx + 1}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : null}
         </ResponsiveContainer>
-      </ScrollView>
+        </ScrollView>
+
+        <QuizQuestionPalette
+          mode={attempt.mode}
+          questionIds={questionIds}
+          currentIndex={currentIndex}
+          answersByQuestion={answersByQuestion}
+          expanded={paletteExpanded}
+          isSubmitting={completeMutation.isPending}
+          onToggle={() => setPaletteExpanded((prev) => !prev)}
+          onClose={() => setPaletteExpanded(false)}
+          onSelectQuestion={(idx) => setCurrentIndex(idx)}
+          onRequestSubmit={handleRequestSubmit}
+        />
+      </View>
 
       <View
         style={[
@@ -469,11 +459,14 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
       >
         <ResponsiveContainer variant="content">
           <View style={styles.footerButtonsRow}>
-            {!isImmediate && currentIndex > 0 ? (
+            {currentIndex > 0 ? (
               <DuoQuizButton
                 label="Câu trước"
                 variant="secondary"
-                onPress={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+                onPress={() => {
+                  setPaletteExpanded(false);
+                  setCurrentIndex((i) => Math.max(0, i - 1));
+                }}
                 style={styles.footerBtnFlex}
               />
             ) : null}
@@ -482,8 +475,10 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
               <DuoQuizButton
                 label={isImmediate ? "Câu tiếp theo →" : "Tiếp tục →"}
                 variant="primary"
-                disabled={isImmediate && !currentAnswer}
-                onPress={() => setCurrentIndex((i) => Math.min(questions.length - 1, i + 1))}
+                onPress={() => {
+                  setPaletteExpanded(false);
+                  setCurrentIndex((i) => Math.min(questions.length - 1, i + 1));
+                }}
                 style={styles.footerBtnFlex}
               />
             ) : (
@@ -491,13 +486,9 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
                 label={isImmediate ? "Hoàn thành & Xem kết quả" : "Nộp bài"}
                 variant="primary"
                 loading={completeMutation.isPending}
-                disabled={isImmediate && !currentAnswer}
                 onPress={() => {
-                  if (answeredCount < questions.length) {
-                    setSubmitModalVisible(true);
-                  } else {
-                    void handleCompleteAttempt();
-                  }
+                  setPaletteExpanded(false);
+                  handleRequestSubmit();
                 }}
                 style={styles.footerBtnFlex}
               />

@@ -47,9 +47,14 @@ export const styles = StyleSheet.create({
   progressFill: {
     height: "100%",
   },
+  bodyContainer: {
+    flex: 1,
+    position: "relative",
+    overflow: "hidden",
+  },
   scrollContent: {
     paddingTop: 16,
-    paddingBottom: 32,
+    paddingBottom: 24,
   },
   questionCard: {
     borderRadius: 20,
@@ -132,24 +137,6 @@ export const styles = StyleSheet.create({
   feedbackHint: {
     fontSize: 12.5,
     lineHeight: 18,
-  },
-  navStrip: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginBottom: 16,
-  },
-  navDot: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  navDotText: {
-    fontSize: 12.5,
-    fontWeight: "700",
   },
   footerBar: {
     borderTopWidth: 1,
