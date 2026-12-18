@@ -1,6 +1,8 @@
 import {
   buildReminderContent,
+  buildReminderFireKey,
   computeNextReminderDate,
+  computeStudyReminderPlan,
   formatCountdownToReminder,
   formatNextDueLabel,
   formatReminderTime,
@@ -61,6 +63,44 @@ describe("reminder-schedule real-time local clock logic", () => {
     expect(next.getHours()).toBe(20);
     expect(next.getMinutes()).toBe(0);
     expect(formatCountdownToReminder(next, now)).toBe("20/12 lúc 20:00");
+  });
+
+  it("allows scheduling today when user explicitly saved a time even if dueCount is zero", () => {
+    const now = new Date(2026, 11, 17, 13, 25, 55, 0); // 5 seconds before 13:26
+    const threeDaysLater = new Date(2026, 11, 20, 9, 15, 0, 0).toISOString();
+
+    const plan = computeStudyReminderPlan({
+      now,
+      time: "13:26",
+      dueSummary: { totalCards: 4, dueCount: 0, nextDueAt: threeDaysLater },
+      allowTodayOverride: true,
+      backupDays: 4,
+    });
+
+    expect(plan).toHaveLength(5);
+    expect(plan[0]).toMatchObject({
+      slotIndex: 0,
+      isBackupDay: false,
+      isExplicitTodayOverride: true,
+    });
+    expect(plan[0].fireAt.getDate()).toBe(17);
+    expect(plan[0].fireAt.getHours()).toBe(13);
+    expect(plan[0].fireAt.getMinutes()).toBe(26);
+
+    // Backup slots resume from the real nextDueAt day (20/12) instead of zero-due intermediate days
+    expect(plan[1].fireAt.getDate()).toBe(20);
+    expect(plan[2].fireAt.getDate()).toBe(21);
+    expect(plan[3].fireAt.getDate()).toBe(22);
+    expect(plan[4].fireAt.getDate()).toBe(23);
+
+    const overrideCopy = buildReminderContent({
+      dueCount: 0,
+      totalCards: 4,
+      firstName: "Công",
+      isExplicitTodayOverride: true,
+    });
+    expect(overrideCopy.body).toContain("ôn sớm");
+    expect(buildReminderFireKey("u-1", plan[0].fireAt)).toBe("u-1:2026-12-17:13:26");
   });
 
   it("builds dynamic notification text with exact due count and formats nextDueLabel", () => {
