@@ -55,6 +55,18 @@ export function resolveApiBaseUrl(): string {
 
 const API_BASE_URL = resolveApiBaseUrl();
 
+/**
+ * Ghép baseUrl và path an toàn, tự chuẩn hóa dấu `/` và chống lặp tiền tố `/api/v1/api/v1`.
+ */
+export function buildApiUrl(baseUrl: string, path: string): string {
+  const normalizedBase = baseUrl.replace(/\/+$/, "");
+  let normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  if (normalizedBase.endsWith("/api/v1") && /^\/api\/v1(\/|\?|$)/.test(normalizedPath)) {
+    normalizedPath = normalizedPath.slice("/api/v1".length) || "/";
+  }
+  return `${normalizedBase}${normalizedPath}`;
+}
+
 export class ApiClientError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -211,7 +223,7 @@ export async function apiRequest<T>(
     } else {
       headers.delete("authorization");
     }
-    return fetchWithTimeout(`${API_BASE_URL}${path}`, { ...init, headers }, timeoutMs);
+    return fetchWithTimeout(buildApiUrl(API_BASE_URL, path), { ...init, headers }, timeoutMs);
   };
 
   let response = await execute();

@@ -18,7 +18,11 @@ export const styles = StyleSheet.create({
   subtitle: {
     ...typography.bodyMedium,
     fontSize: 14,
-    marginBottom: spacing.sm,
+    lineHeight: 20,
+    marginBottom: spacing.xs,
+  },
+  actionsRow: {
+    gap: spacing.sm,
+    marginTop: spacing.xs,
   },
 });
-

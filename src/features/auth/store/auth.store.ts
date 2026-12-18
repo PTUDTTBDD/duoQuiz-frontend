@@ -13,6 +13,10 @@ import {
   setOnboardingSeenForUser,
   type AuthProviderType,
 } from "@/lib/secure-storage";
+import {
+  cancelAllStudyReminders,
+  syncStudyReminderForUser,
+} from "@/features/notifications/notifications.service";
 import { getCurrentUser, type AuthTokensResponse, type PublicUser } from "../api/auth.api";
 
 interface AuthState {
@@ -59,6 +63,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       sessionExpired: false,
       isHydrated: true,
     });
+    // Đồng bộ ngay lịch thông báo theo đúng tài khoản vừa đăng nhập (hủy lịch cũ của tài khoản trước nếu có)
+    void syncStudyReminderForUser({ user: session.user }).catch(() => undefined);
     return { hasSeenOnboarding };
   },
 
@@ -72,7 +78,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ hasSeenOnboarding: true });
   },
 
-  markSessionExpired: () =>
+  markSessionExpired: () => {
+    // Phiên hết hạn -> hủy sạch mọi lịch thông báo để tài khoản đã đăng xuất không đẩy thông báo về máy
+    void cancelAllStudyReminders().catch(() => undefined);
     set({
       user: null,
       accessToken: null,
@@ -81,7 +89,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       hasSeenOnboarding: false,
       sessionExpired: true,
       isHydrated: true,
-    }),
+    });
+  },
 
   bootstrapSession: async () => {
     const [accessToken, refreshToken, authProvider, lastUserId] = await Promise.all([
@@ -92,6 +101,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     ]);
 
     if (!accessToken && !refreshToken) {
+      void cancelAllStudyReminders().catch(() => undefined);
       set({
         user: null,
         accessToken: null,
@@ -121,9 +131,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         sessionExpired: false,
         isHydrated: true,
       });
+      void syncStudyReminderForUser({ user }).catch(() => undefined);
     } catch (error) {
       if (error instanceof ApiClientError && error.status === 401) {
         await clearAuthTokens();
+        void cancelAllStudyReminders().catch(() => undefined);
         set({
           user: null,
           accessToken: null,
@@ -151,7 +163,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   clearSession: async (options) => {
-    await clearAuthTokens();
+    await Promise.all([
+      clearAuthTokens(),
+      cancelAllStudyReminders().catch(() => undefined),
+    ]);
     set({
       user: null,
       accessToken: null,

@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
-import { Linking, Pressable, Text, View } from "react-native";
+import { useEffect, useMemo, useState } from "react";
+import { AppState, Linking, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
   ArrowLeft,
   Bell,
+  BellRing,
   ChevronRight,
+  Clock,
   KeyRound,
   LogOut,
   Palette,
@@ -20,15 +22,25 @@ import { DuoQuizSwitch } from "@/components/ui/DuoQuizSwitch/DuoQuizSwitch";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
+import { TimeWheelPicker } from "@/components/ui/TimeWheelPicker/TimeWheelPicker";
 import { logoutSession, updateCurrentUser } from "@/features/auth/api/auth.api";
 import { signOutGoogleSafely } from "@/features/auth/services/google-signin.service";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import {
   getReminderPermissionStatus,
   requestReminderPermissionSafely,
-  scheduleDailyStudyReminder,
+  sendTestStudyReminder,
+  syncStudyReminderForUser,
   type ReminderPermissionStatus,
 } from "@/features/notifications/notifications.service";
+import {
+  computeNextReminderDate,
+  formatCountdownToReminder,
+  formatDeviceClock,
+  formatReminderTime,
+  parseReminderTime,
+} from "@/features/notifications/reminder-schedule";
+import { useDueReviewsQuery } from "@/features/reviews/hooks/useReviews";
 import {
   checkAndFetchOtaUpdate,
   getOtaUpdateInfo,
@@ -38,7 +50,11 @@ import type { ThemeMode } from "@/lib/secure-storage";
 import { useAppTheme, useThemeStore } from "@/theme/ThemeProvider";
 import { styles } from "./ProfilePage.styles";
 
-type SettingsSection = "menu" | "account" | "theme" | "reminder";
+export type SettingsSection = "menu" | "account" | "theme" | "reminder";
+
+interface ProfilePageProps {
+  initialSection?: SettingsSection;
+}
 
 const REMINDER_PRESETS = ["19:00", "20:00", "21:00"] as const;
 
@@ -60,7 +76,7 @@ const THEME_OPTIONS: Array<{ value: ThemeMode; title: string; desc: string }> = 
   },
 ];
 
-export function ProfilePage() {
+export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
   const router = useRouter();
   const { colors, mode } = useAppTheme();
   const setThemeMode = useThemeStore((state) => state.setThemeMode);
@@ -73,19 +89,30 @@ export function ProfilePage() {
   const setUser = useAuthStore((state) => state.setUser);
   const clearSession = useAuthStore((state) => state.clearSession);
 
-  const [section, setSection] = useState<SettingsSection>("menu");
+  const dueQuery = useDueReviewsQuery(
+    { scope: "due", limit: 20 },
+    { enabled: Boolean(user) },
+  );
+
+  const [section, setSection] = useState<SettingsSection>(initialSection);
   const [fullNameInput, setFullNameInput] = useState(user?.fullName ?? "");
   const [selectedTheme, setSelectedTheme] = useState<ThemeMode>(mode);
   const [reminderEnabled, setReminderEnabled] = useState(user?.reminderEnabled ?? true);
   const [reminderTime, setReminderTime] = useState(user?.reminderTime ?? "20:00");
   const [permissionStatus, setPermissionStatus] = useState<ReminderPermissionStatus>("undetermined");
+  const [now, setNow] = useState(() => new Date());
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isSendingTest, setIsSendingTest] = useState(false);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutSheetVisible, setLogoutSheetVisible] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const otaInfo = getOtaUpdateInfo();
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
 
   useEffect(() => {
     setFullNameInput(user?.fullName ?? "");
@@ -99,12 +126,36 @@ export function ProfilePage() {
 
   useEffect(() => {
     if (section === "reminder") {
+      setNow(new Date());
       void getReminderPermissionStatus().then(setPermissionStatus);
+      const clockTimer = setInterval(() => setNow(new Date()), 15_000);
+      const appSub = AppState.addEventListener("change", (state) => {
+        if (state === "active") {
+          setNow(new Date());
+          void getReminderPermissionStatus().then(setPermissionStatus);
+        }
+      });
+      return () => {
+        clearInterval(clockTimer);
+        appSub.remove();
+      };
     }
     if (section !== "theme" && previewDark) {
       setPreviewDark(false);
     }
+    return undefined;
   }, [previewDark, section, setPreviewDark]);
+
+  const parsedTime = useMemo(() => parseReminderTime(reminderTime), [reminderTime]);
+  const previewNextFireDate = useMemo(
+    () =>
+      computeNextReminderDate({
+        now,
+        time: reminderTime,
+        dueSummary: dueQuery.data?.summary ?? null,
+      }),
+    [dueQuery.data?.summary, now, reminderTime],
+  );
 
   const isGoogleAccount = authProvider === "google";
 
@@ -166,12 +217,17 @@ export function ProfilePage() {
         reminderTime: trimmedTime,
       });
       setUser(updated);
-      await scheduleDailyStudyReminder(updated.reminderEnabled, updated.reminderTime);
+      const syncResult = await syncStudyReminderForUser({
+        user: updated,
+        dueSummary: dueQuery.data?.summary ?? null,
+      });
       setFeedback({
         tone: "success",
         text: updated.reminderEnabled
-          ? `Đã đặt nhắc ôn mỗi ngày lúc ${updated.reminderTime}.`
-          : "Đã tắt thông báo nhắc ôn.",
+          ? syncResult.nextFireAt
+            ? `Đã lưu nhắc ôn lúc ${updated.reminderTime}. Lần nhắc kế tiếp: ${formatCountdownToReminder(syncResult.nextFireAt)}.`
+            : `Đã lưu giờ nhắc ôn lúc ${updated.reminderTime}.`
+          : "Đã tắt thông báo nhắc ôn và hủy các lịch đã đặt trên thiết bị.",
       });
     } catch (error) {
       setFeedback({
@@ -180,6 +236,35 @@ export function ProfilePage() {
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSendTestReminder = async () => {
+    if (!user || isSendingTest) return;
+    setFeedback(null);
+    setIsSendingTest(true);
+    try {
+      const result = await sendTestStudyReminder(user.id, 5);
+      if (result.scheduled) {
+        setPermissionStatus("granted");
+        setFeedback({
+          tone: "success",
+          text: "Đã đặt thông báo thử! Sau 5 giây điện thoại sẽ đổ chuông và hiện thông báo — chạm vào để mở thẳng phiên ôn tập.",
+        });
+      } else if (result.reason === "unsupported") {
+        setFeedback({
+          tone: "error",
+          text: "Thông báo cục bộ chỉ hỗ trợ trên ứng dụng điện thoại Android/iOS (bản APK hoặc Expo Go).",
+        });
+      } else {
+        setPermissionStatus("denied");
+        setFeedback({
+          tone: "error",
+          text: "Bạn chưa cấp quyền thông báo cho DuoQuiz. Hãy bật quyền trong Cài đặt hệ thống.",
+        });
+      }
+    } finally {
+      setIsSendingTest(false);
     }
   };
 
@@ -575,7 +660,7 @@ export function ProfilePage() {
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
-        <Text style={[styles.menuTitle, { color: colors.textPrimary }]}>Chọn khung giờ nhanh</Text>
+        <Text style={[styles.menuTitle, { color: colors.textPrimary }]}>Chọn giờ theo đồng hồ thiết bị</Text>
         <View style={styles.presetRow}>
           {REMINDER_PRESETS.map((preset) => {
             const active = reminderTime === preset;
@@ -583,12 +668,14 @@ export function ProfilePage() {
               <Pressable
                 key={preset}
                 accessibilityRole="button"
+                disabled={!reminderEnabled || isSaving}
                 onPress={() => setReminderTime(preset)}
                 style={[
                   styles.presetChip,
                   {
                     backgroundColor: active ? colors.primarySoft : colors.surface,
                     borderColor: active ? colors.primary : colors.border,
+                    opacity: reminderEnabled ? 1 : 0.5,
                   },
                 ]}
               >
@@ -605,19 +692,36 @@ export function ProfilePage() {
           })}
         </View>
 
-        <DuoQuizInput
-          label="Hoặc nhập giờ tùy chỉnh (HH:mm)"
-          value={reminderTime}
-          onChangeText={setReminderTime}
-          placeholder="20:00"
-          returnKeyType="done"
-          onSubmitEditing={() => {
-            if (!isSaving) {
-              void handleSaveReminder();
-            }
-          }}
-          editable={reminderEnabled && !isSaving}
+        <TimeWheelPicker
+          hour={parsedTime.hour}
+          minute={parsedTime.minute}
+          disabled={!reminderEnabled || isSaving}
+          onChange={(nextHour, nextMinute) =>
+            setReminderTime(formatReminderTime(nextHour, nextMinute))
+          }
         />
+
+        <View
+          style={[
+            styles.clockInfoBox,
+            { backgroundColor: colors.canvas, borderColor: colors.border },
+          ]}
+        >
+          <View style={styles.clockInfoRow}>
+            <Clock size={14} strokeWidth={2} color={colors.textMuted} />
+            <Text style={[styles.clockInfoText, { color: colors.textSecondary }]}>
+              Giờ thiết bị hiện tại: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{formatDeviceClock(now)}</Text>
+            </Text>
+          </View>
+          <View style={styles.clockInfoRow}>
+            <BellRing size={14} strokeWidth={2} color={reminderEnabled ? colors.primaryDark : colors.textMuted} />
+            <Text style={[styles.clockInfoText, { color: colors.textSecondary }]}>
+              {reminderEnabled
+                ? `Lần nhắc kế tiếp: ${formatCountdownToReminder(previewNextFireDate, now)}`
+                : "Thông báo nhắc ôn đang tắt (khi đăng xuất cũng tự động hủy toàn bộ lịch)."}
+            </Text>
+          </View>
+        </View>
 
         <DuoQuizButton
           label="Lưu cài đặt nhắc ôn"
@@ -627,6 +731,17 @@ export function ProfilePage() {
             void handleSaveReminder();
           }}
         />
+
+        {Platform.OS !== "web" ? (
+          <DuoQuizButton
+            label="Gửi thông báo thử (sau 5 giây)"
+            variant="secondary"
+            loading={isSendingTest}
+            onPress={() => {
+              void handleSendTestReminder();
+            }}
+          />
+        ) : null}
       </View>
     </>
   );

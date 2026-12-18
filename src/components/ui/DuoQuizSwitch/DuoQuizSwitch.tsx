@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Animated, Pressable, StyleSheet } from "react-native";
+import { Animated, Platform, Pressable, StyleSheet } from "react-native";
 import { useAppTheme } from "@/theme/ThemeProvider";
 
 export interface DuoQuizSwitchProps {
@@ -28,7 +28,7 @@ export function DuoQuizSwitch({
     Animated.timing(progress, {
       toValue: value ? 1 : 0,
       duration: 160,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
   }, [progress, value]);
 
