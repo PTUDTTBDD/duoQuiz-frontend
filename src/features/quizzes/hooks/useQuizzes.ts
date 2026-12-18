@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { reviewKeys } from "@/features/reviews/hooks/useReviews";
 import {
   completeAttempt,
   createAttempt,
@@ -97,6 +98,7 @@ export function useCompleteAttemptMutation(attemptId: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: quizKeys.attempt(attemptId) });
       void queryClient.invalidateQueries({ queryKey: quizKeys.all });
+      void queryClient.invalidateQueries({ queryKey: reviewKeys.all });
     },
   });
 }

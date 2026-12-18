@@ -3028,6 +3028,7 @@ export interface paths {
                          */
                         "application/json": {
                             quiz: components["schemas"]["QuizSummary"] & {
+                                pendingFlagCount?: number;
                                 skippedPagesSummary?: {
                                     /** Format: uuid */
                                     documentId: string;
@@ -3124,7 +3125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a quiz attempt in IMMEDIATE or REVIEW_AFTER_SUBMIT mode */
+        /** Start a quiz attempt (lazily verifies pending flagged questions with PDF + Web Search before starting) */
         post: {
             parameters: {
                 query?: never;
@@ -3165,6 +3166,12 @@ export interface paths {
                          *         "startedAt": "2026-11-23T00:05:00.000Z",
                          *         "completedAt": null
                          *       },
+                         *       "verificationSummary": {
+                         *         "processedCount": 0,
+                         *         "revisedCount": 0,
+                         *         "confirmedCount": 0,
+                         *         "failedCount": 0
+                         *       },
                          *       "questions": [
                          *         {
                          *           "id": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
@@ -3175,13 +3182,16 @@ export interface paths {
                          *             "Bắt buộc phải là kiểu chuỗi",
                          *             "Chỉ được phép có tối đa 1 cột"
                          *           ],
-                         *           "difficulty": "medium"
+                         *           "difficulty": "medium",
+                         *           "verificationStatus": "NONE",
+                         *           "verifiedAt": null
                          *         }
                          *       ]
                          *     }
                          */
                         "application/json": {
                             attempt: components["schemas"]["AttemptSummary"];
+                            verificationSummary?: components["schemas"]["VerificationBatchSummary"];
                             questions: components["schemas"]["QuizQuestionPublic"][];
                         };
                     };
@@ -3289,6 +3299,7 @@ export interface paths {
                                 explanation?: string;
                                 sources?: components["schemas"]["QuestionSource"][];
                                 sourceUnavailableReason?: string | null;
+                                verification?: components["schemas"]["QuestionVerificationDetail"];
                             }[];
                             review: components["schemas"]["AttemptReviewItem"][] | null;
                         };
@@ -3444,6 +3455,7 @@ export interface paths {
                             explanation?: string;
                             sources?: components["schemas"]["QuestionSource"][];
                             sourceUnavailableReason?: string | null;
+                            verification?: components["schemas"]["QuestionVerificationDetail"];
                         };
                     };
                 };
@@ -3686,7 +3698,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Flag a question as wrong/unclear (unique per user/question) */
+        /** Flag a question for AI cross-checking on next retake (up to 3 verifications per question) */
         post: {
             parameters: {
                 query?: never;
@@ -3725,9 +3737,11 @@ export interface paths {
                          *         "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
                          *         "reasonCode": "WRONG_SOURCE",
                          *         "note": "Trang nguồn không khớp với giải thích.",
+                         *         "verificationStatus": "PENDING",
                          *         "createdAt": "2026-11-23T00:15:00.000Z"
                          *       },
-                         *       "questionStatus": "UNDER_REVIEW"
+                         *       "questionStatus": "UNDER_REVIEW",
+                         *       "remainingVerifications": 3
                          *     }
                          */
                         "application/json": {
@@ -3738,10 +3752,13 @@ export interface paths {
                                 questionId: string;
                                 reasonCode: string;
                                 note: string | null;
+                                /** @enum {string} */
+                                verificationStatus?: "PENDING" | "VERIFYING" | "ACCEPTED_FIXED" | "REJECTED_VALID" | "FAILED";
                                 createdAt: string;
                             };
                             /** @enum {string} */
                             questionStatus: "ACTIVE" | "UNDER_REVIEW" | "HIDDEN";
+                            remainingVerifications?: number;
                         };
                     };
                 };
@@ -4176,14 +4193,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List due Leitner review cards (nextReviewAt <= now) and Box 1-4 summary
-         * @description Chỉ trả thẻ của user đã đến hạn ôn (UTC), không lộ đáp án trước khi trả lời.
+         * List due or early-practice Leitner review cards and Box 1-4 summary
+         * @description Mặc định trả thẻ đã đến hạn ôn (scope=due, nextReviewAt <= now). Hỗ trợ scope=early để ôn sớm thẻ chưa đến hạn mà không lộ đáp án trước khi trả lời.
          */
         get: {
             parameters: {
                 query?: {
                     subjectId?: string;
                     limit?: number;
+                    scope?: "due" | "early";
                 };
                 header?: never;
                 path?: never;
@@ -4191,7 +4209,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Due review cards */
+                /** @description Due or early-practice review cards */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -4199,10 +4217,14 @@ export interface paths {
                     content: {
                         /**
                          * @example {
+                         *       "scope": "due",
                          *       "summary": {
                          *         "totalCards": 4,
                          *         "dueCount": 1,
+                         *         "dueSubjectCount": 1,
+                         *         "upcomingCount": 3,
                          *         "masteredCount": 1,
+                         *         "nextDueAt": "2026-11-24T00:00:00.000Z",
                          *         "boxes": {
                          *           "box1": 2,
                          *           "box2": 1,
@@ -4232,17 +4254,23 @@ export interface paths {
                          *               "Bắt buộc phải là kiểu chuỗi",
                          *               "Chỉ được phép có tối đa 1 cột"
                          *             ],
-                         *             "difficulty": "medium"
+                         *             "difficulty": "medium",
+                         *             "mediaAssets": []
                          *           }
                          *         }
                          *       ]
                          *     }
                          */
                         "application/json": {
+                            /** @enum {string} */
+                            scope: "due" | "early";
                             summary: {
                                 totalCards: number;
                                 dueCount: number;
+                                dueSubjectCount: number;
+                                upcomingCount: number;
                                 masteredCount: number;
+                                nextDueAt: string | null;
                                 boxes: {
                                     box1: number;
                                     box2: number;
@@ -4272,6 +4300,9 @@ export interface paths {
                                     questionText: string;
                                     options: string[];
                                     difficulty: string;
+                                    verificationStatus?: components["schemas"]["QuestionVerificationStatus"];
+                                    verifiedAt?: string | null;
+                                    mediaAssets: components["schemas"]["QuestionMediaAsset"][];
                                 };
                             }[];
                         };
@@ -4354,8 +4385,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Submit an answer for a due Leitner review card (Box 1-4: 1/3/7/14 days)
-         * @description Server tự chấm điểm. Đúng tăng hộp tối đa 4 (MASTERED), sai về Box 1. Gọi lặp khi thẻ chưa đến hạn trả alreadyReviewed=true và không thăng hộp hai lần.
+         * Submit an answer for a Leitner review card (Box 1-4: 1/3/7/14 days, or early practice)
+         * @description Server tự chấm điểm. Khi thẻ đến hạn: đúng tăng hộp tối đa 4 (MASTERED), sai về Box 1. Khi practiceEarly=true trên thẻ chưa đến hạn: chấm đúng/sai và trả giải thích/nguồn nhưng giữ nguyên hộp & lịch đến hạn.
          */
         post: {
             parameters: {
@@ -4370,11 +4401,14 @@ export interface paths {
                 content: {
                     /**
                      * @example {
-                     *       "selectedIndex": 0
+                     *       "selectedIndex": 0,
+                     *       "practiceEarly": false
                      *     }
                      */
                     "application/json": {
                         selectedIndex: number;
+                        /** @default false */
+                        practiceEarly?: boolean;
                     };
                 };
             };
@@ -4391,6 +4425,7 @@ export interface paths {
                          *       "questionId": "4f3e2d1c-1234-4a5b-8c9d-0e1f2a3b4c5d",
                          *       "selectedIndex": 0,
                          *       "alreadyReviewed": false,
+                         *       "isEarlyPractice": false,
                          *       "isCorrect": true,
                          *       "correctIndex": 0,
                          *       "explanation": "Khóa chính xác định duy nhất mỗi bản ghi và không được phép NULL.",
@@ -4424,11 +4459,13 @@ export interface paths {
                             questionId: string;
                             selectedIndex: number;
                             alreadyReviewed: boolean;
+                            isEarlyPractice: boolean;
                             isCorrect: boolean;
                             correctIndex: number;
                             explanation: string;
                             sources: components["schemas"]["QuestionSource"][];
                             sourceUnavailableReason: string | null;
+                            verification?: components["schemas"]["QuestionVerificationDetail"];
                             previousBox: number;
                             newBox: number;
                             intervalDays: number;
@@ -4627,6 +4664,8 @@ export interface components {
             attemptStats?: components["schemas"]["QuizAttemptStats"];
             createdAt: string;
         };
+        /** @enum {string} */
+        QuestionVerificationStatus: "NONE" | "VERIFIED_REVISED" | "VERIFIED_CONFIRMED";
         QuestionMediaAsset: {
             imageUrl: string;
             /** @enum {string} */
@@ -4641,6 +4680,8 @@ export interface components {
             options: string[];
             difficulty: string;
             status?: string;
+            verificationStatus?: components["schemas"]["QuestionVerificationStatus"];
+            verifiedAt?: string | null;
             hasSource?: boolean;
             mediaAssets?: components["schemas"]["QuestionMediaAsset"][];
         };
@@ -4668,6 +4709,12 @@ export interface components {
             startedAt: string;
             completedAt: string | null;
         };
+        VerificationBatchSummary: {
+            processedCount: number;
+            revisedCount: number;
+            confirmedCount: number;
+            failedCount: number;
+        };
         AttemptResultStats: {
             bestScore: number;
             bestTotalQuestions: number;
@@ -4688,6 +4735,22 @@ export interface components {
                 height: number;
             } | null;
         };
+        QuestionVerificationDetail: {
+            status: components["schemas"]["QuestionVerificationStatus"];
+            verifiedAt: string | null;
+            summary: string | null;
+            pdfPages: {
+                /** Format: uuid */
+                documentId: string;
+                documentName: string;
+                pageNumber: number;
+            }[];
+            webSources: {
+                title: string;
+                url: string;
+            }[];
+            usedWebSearch: boolean;
+        } | null;
         AttemptReviewItem: {
             /** Format: uuid */
             questionId: string;
@@ -4700,6 +4763,7 @@ export interface components {
             explanation: string;
             sources: components["schemas"]["QuestionSource"][];
             sourceUnavailableReason: string | null;
+            verification?: components["schemas"]["QuestionVerificationDetail"];
             mediaAssets?: components["schemas"]["QuestionMediaAsset"][];
         };
     };

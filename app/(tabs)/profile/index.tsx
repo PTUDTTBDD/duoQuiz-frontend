@@ -1,6 +1,10 @@
-import { ProfilePage } from "@/features/profile/pages/Profile/ProfilePage";
+import { useLocalSearchParams } from "expo-router";
+import { ProfilePage, type SettingsSection } from "@/features/profile/pages/Profile/ProfilePage";
 
 export default function ProfileRoute() {
-  return <ProfilePage />;
-}
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const initialSection: SettingsSection =
+    section === "reminder" || section === "account" || section === "theme" ? section : "menu";
 
+  return <ProfilePage initialSection={initialSection} />;
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, type Href } from "expo-router";
 import { ApiClientError } from "@/api/client";
 import { DuoQuizButton } from "@/components/ui/DuoQuizButton/DuoQuizButton";
@@ -49,6 +50,7 @@ const FLAG_REASONS: Array<{ code: FlagReasonCode; title: string; desc: string }>
 
 export function FlagQuestionPage({ questionId, questionPreview }: FlagQuestionPageProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { colors } = useAppTheme();
 
   const [reasonCode, setReasonCode] = useState<FlagReasonCode>("WRONG_ANSWER");
@@ -66,9 +68,10 @@ export function FlagQuestionPage({ questionId, questionPreview }: FlagQuestionPa
         reasonCode,
         ...(note.trim() ? { note: note.trim() } : {}),
       });
+      await queryClient.invalidateQueries({ queryKey: ["quizzes"] });
       setSubmitted(true);
     } catch (err) {
-      if (err instanceof ApiClientError && err.status === 409) {
+      if (err instanceof ApiClientError && err.status === 409 && err.code === "QUESTION_ALREADY_FLAGGED") {
         setSubmitted(true);
       } else {
         setErrorMsg(
@@ -120,8 +123,9 @@ export function FlagQuestionPage({ questionId, questionPreview }: FlagQuestionPa
                   Đã ghi nhận báo cáo của bạn
                 </Text>
                 <Text style={[styles.successBody, { color: colors.textSecondary }]}>
-                  Cảm ơn bạn đã phản hồi! Câu hỏi này đã được đánh dấu để kiểm tra lại trong hệ
-                  thống.
+                  Phản hồi đã được lưu vào hàng chờ đối chứng. Khi bạn bấm &ldquo;Làm lại&rdquo; bộ
+                  quiz này, AI sẽ tự động đối chiếu câu hỏi với tài liệu PDF gốc kết hợp Web Search
+                  để xác minh và chỉnh sửa nếu cần.
                 </Text>
               </View>
               <DuoQuizButton

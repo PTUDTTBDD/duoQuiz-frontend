@@ -1,5 +1,7 @@
 import {
+  chunkItemsIntoGrid,
   chunkQuestionIndices,
+  filterPaletteQuestionIndices,
   getPaletteColumnCount,
   resolveQuestionCellVisual,
   summarizePaletteStats,
@@ -143,12 +145,17 @@ describe("question-palette utils", () => {
     });
   });
 
-  it("summarizes answered, correct, wrong, and unanswered counts accurately", () => {
-    const stats = summarizePaletteStats(["q1", "q2", "q3", "q4", "q5"], {
-      q1: { selectedIndex: 0, isCorrect: true },
-      q2: { selectedIndex: 1, isCorrect: false },
-      q3: { selectedIndex: 2, isCorrect: null },
-    });
+  it("summarizes answered, correct, wrong, unanswered, and flagged counts accurately", () => {
+    const flagged = new Set(["q2", "q4", "q5"]);
+    const stats = summarizePaletteStats(
+      ["q1", "q2", "q3", "q4", "q5"],
+      {
+        q1: { selectedIndex: 0, isCorrect: true },
+        q2: { selectedIndex: 1, isCorrect: false },
+        q3: { selectedIndex: 2, isCorrect: null },
+      },
+      flagged,
+    );
 
     expect(stats).toEqual({
       total: 5,
@@ -156,7 +163,37 @@ describe("question-palette utils", () => {
       correctCount: 1,
       wrongCount: 1,
       unansweredCount: 2,
+      flaggedCount: 3,
+      flaggedUnansweredCount: 2,
     });
+  });
+
+  it("filters pre-submit review question indices across all 5 states and chunks filtered rows cleanly", () => {
+    const questionIds = ["q1", "q2", "q3", "q4", "q5", "q6"];
+    const answers = {
+      q1: { selectedIndex: 0 },
+      q2: { selectedIndex: 2 },
+      q5: { selectedIndex: 1 },
+    };
+    const flagged = new Set(["q2", "q3", "q6"]);
+
+    expect(
+      filterPaletteQuestionIndices({ questionIds, answersByQuestion: answers, flaggedQuestionIds: flagged, filter: "all" }),
+    ).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(
+      filterPaletteQuestionIndices({ questionIds, answersByQuestion: answers, flaggedQuestionIds: flagged, filter: "answered" }),
+    ).toEqual([0, 1, 4]);
+    expect(
+      filterPaletteQuestionIndices({ questionIds, answersByQuestion: answers, flaggedQuestionIds: flagged, filter: "unanswered" }),
+    ).toEqual([2, 3, 5]);
+    expect(
+      filterPaletteQuestionIndices({ questionIds, answersByQuestion: answers, flaggedQuestionIds: flagged, filter: "flagged" }),
+    ).toEqual([1, 2, 5]);
+    expect(
+      filterPaletteQuestionIndices({ questionIds, answersByQuestion: answers, flaggedQuestionIds: flagged, filter: "flagged_unanswered" }),
+    ).toEqual([2, 5]);
+
+    expect(chunkItemsIntoGrid([2, 5], 5)).toEqual([[2, 5, null, null, null]]);
   });
 });
 

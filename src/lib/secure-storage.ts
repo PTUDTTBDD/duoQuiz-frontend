@@ -7,6 +7,7 @@ const AUTH_PROVIDER_KEY = "duoquiz.auth_provider";
 const LAST_USER_ID_KEY = "duoquiz.last_user_id";
 const THEME_MODE_KEY = "duoquiz.theme_mode";
 const ONBOARDING_SEEN_USER_PREFIX = "duoquiz.onboarding_seen.";
+const ATTEMPT_FLAGS_PREFIX = "duoquiz.attempt_flags.";
 
 export type AuthProviderType = "email" | "google";
 export type ThemeMode = "light" | "dark" | "system";
@@ -122,4 +123,42 @@ export async function setOnboardingSeenForUser(userId: string, seen: boolean): P
 export async function getOnboardingSeenForUser(userId: string): Promise<boolean> {
   if (!userId.trim()) return false;
   return (await getItem(buildUserOnboardingKey(userId))) === "1";
+}
+
+function buildAttemptFlagsKey(attemptId: string): string {
+  const safeId = attemptId.trim().replace(/[^a-zA-Z0-9._-]/g, "_");
+  return `${ATTEMPT_FLAGS_PREFIX}${safeId}`;
+}
+
+export async function getAttemptFlaggedQuestionIds(attemptId: string): Promise<string[]> {
+  if (!attemptId.trim()) return [];
+  try {
+    const raw = await getItem(buildAttemptFlagsKey(attemptId));
+    if (!raw) return [];
+    return raw
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveAttemptFlaggedQuestionIds(
+  attemptId: string,
+  questionIds: readonly string[],
+): Promise<void> {
+  if (!attemptId.trim()) return;
+  const key = buildAttemptFlagsKey(attemptId);
+  const cleaned = Array.from(new Set(questionIds.map((id) => id.trim()).filter(Boolean)));
+  if (cleaned.length === 0) {
+    await deleteItem(key).catch(() => undefined);
+    return;
+  }
+  await setItem(key, cleaned.join(",")).catch(() => undefined);
+}
+
+export async function clearAttemptFlaggedQuestionIds(attemptId: string): Promise<void> {
+  if (!attemptId.trim()) return;
+  await deleteItem(buildAttemptFlagsKey(attemptId)).catch(() => undefined);
 }

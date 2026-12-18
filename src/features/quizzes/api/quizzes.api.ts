@@ -8,6 +8,9 @@ export type AttemptResultStats = components["schemas"]["AttemptResultStats"];
 export type QuizQuestionPublic = components["schemas"]["QuizQuestionPublic"];
 export type QuestionMediaAsset = components["schemas"]["QuestionMediaAsset"];
 export type QuestionSource = components["schemas"]["QuestionSource"];
+export type QuestionVerificationStatus = components["schemas"]["QuestionVerificationStatus"];
+export type QuestionVerificationDetail = components["schemas"]["QuestionVerificationDetail"];
+export type VerificationBatchSummary = components["schemas"]["VerificationBatchSummary"];
 export type AttemptSummary = components["schemas"]["AttemptSummary"];
 export type AttemptReviewItem = components["schemas"]["AttemptReviewItem"];
 export type AttemptMode = AttemptSummary["mode"];
@@ -40,6 +43,7 @@ export interface ListQuizzesResponse {
 
 export interface QuizDetailResponse {
   quiz: QuizSummary & {
+    pendingFlagCount?: number;
     skippedPagesSummary?: QuizSkippedDocSummary[];
     error: { code: string; message: string } | null;
   };
@@ -49,6 +53,7 @@ export interface QuizDetailResponse {
 
 export interface CreateAttemptResponse {
   attempt: AttemptSummary;
+  verificationSummary?: VerificationBatchSummary;
   questions: QuizQuestionPublic[];
 }
 
@@ -63,6 +68,7 @@ export interface SubmitAnswerResponse {
   explanation?: string;
   sources?: QuestionSource[];
   sourceUnavailableReason?: string | null;
+  verification?: QuestionVerificationDetail | null;
 }
 
 export interface CompleteAttemptResponse {
@@ -79,6 +85,7 @@ export interface RecordedAttemptAnswer {
   explanation?: string;
   sources?: QuestionSource[];
   sourceUnavailableReason?: string | null;
+  verification?: QuestionVerificationDetail | null;
 }
 
 export interface GetAttemptResponse {
@@ -106,9 +113,11 @@ export function getQuiz(quizId: string): Promise<QuizDetailResponse> {
 }
 
 export function createAttempt(quizId: string, mode: AttemptMode): Promise<CreateAttemptResponse> {
+  // Extended timeout to accommodate lazy AI fact-checking when pending flags exist on this quiz
   return apiRequest<CreateAttemptResponse>(`/quizzes/${encodeURIComponent(quizId)}/attempts`, {
     method: "POST",
     body: JSON.stringify({ mode }),
+    timeoutMs: 90_000,
   });
 }
 

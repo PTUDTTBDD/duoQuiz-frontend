@@ -134,6 +134,23 @@ export const styles = StyleSheet.create({
     ...typography.label,
     fontSize: 14,
   },
+  clockInfoBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 4,
+  },
+  clockInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  clockInfoText: {
+    fontSize: 12.5,
+    lineHeight: 18,
+    flex: 1,
+  },
   actions: {
     gap: spacing.sm + 2,
     marginTop: spacing.sm,
