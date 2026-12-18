@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState, Linking, Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
+  AlertTriangle,
   ArrowLeft,
   Bell,
   BellRing,
+  CheckCircle2,
   ChevronRight,
   Clock,
   KeyRound,
@@ -28,16 +30,20 @@ import { signOutGoogleSafely } from "@/features/auth/services/google-signin.serv
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import {
   getReminderPermissionStatus,
+  inspectScheduledStudyReminders,
   requestReminderPermissionSafely,
   sendTestStudyReminder,
+  subscribeReminderSyncUpdates,
   syncStudyReminderForUser,
   type ReminderPermissionStatus,
+  type ScheduledReminderInspection,
 } from "@/features/notifications/notifications.service";
 import {
   computeNextReminderDate,
   formatCountdownToReminder,
   formatDeviceClock,
   formatReminderTime,
+  isSameLocalDay,
   parseReminderTime,
 } from "@/features/notifications/reminder-schedule";
 import { useDueReviewsQuery } from "@/features/reviews/hooks/useReviews";
@@ -100,6 +106,8 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
   const [reminderEnabled, setReminderEnabled] = useState(user?.reminderEnabled ?? true);
   const [reminderTime, setReminderTime] = useState(user?.reminderTime ?? "20:00");
   const [permissionStatus, setPermissionStatus] = useState<ReminderPermissionStatus>("undetermined");
+  const [scheduledInspection, setScheduledInspection] =
+    useState<ScheduledReminderInspection | null>(null);
   const [now, setNow] = useState(() => new Date());
 
   const [isSaving, setIsSaving] = useState(false);
@@ -124,18 +132,26 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
     setSelectedTheme(mode);
   }, [mode]);
 
+  const refreshReminderDiagnostics = useCallback(() => {
+    setNow(new Date());
+    void getReminderPermissionStatus().then(setPermissionStatus);
+    void inspectScheduledStudyReminders(user?.id).then(setScheduledInspection);
+  }, [user?.id]);
+
   useEffect(() => {
     if (section === "reminder") {
-      setNow(new Date());
-      void getReminderPermissionStatus().then(setPermissionStatus);
+      refreshReminderDiagnostics();
+      const unsubSync = subscribeReminderSyncUpdates(() => {
+        void inspectScheduledStudyReminders(user?.id).then(setScheduledInspection);
+      });
       const clockTimer = setInterval(() => setNow(new Date()), 15_000);
       const appSub = AppState.addEventListener("change", (state) => {
         if (state === "active") {
-          setNow(new Date());
-          void getReminderPermissionStatus().then(setPermissionStatus);
+          refreshReminderDiagnostics();
         }
       });
       return () => {
+        unsubSync();
         clearInterval(clockTimer);
         appSub.remove();
       };
@@ -144,18 +160,35 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
       setPreviewDark(false);
     }
     return undefined;
-  }, [previewDark, section, setPreviewDark]);
+  }, [previewDark, refreshReminderDiagnostics, section, setPreviewDark, user?.id]);
+
+  const savedReminderEnabled = user?.reminderEnabled ?? false;
+  const savedReminderTime = user?.reminderTime ?? "20:00";
+  const hasUnsavedReminderChanges =
+    reminderEnabled !== savedReminderEnabled || reminderTime.trim() !== savedReminderTime;
 
   const parsedTime = useMemo(() => parseReminderTime(reminderTime), [reminderTime]);
-  const previewNextFireDate = useMemo(
-    () =>
-      computeNextReminderDate({
-        now,
-        time: reminderTime,
-        dueSummary: dueQuery.data?.summary ?? null,
-      }),
-    [dueQuery.data?.summary, now, reminderTime],
-  );
+  const previewNextFireDate = useMemo(() => {
+    const hasConfirmedTodaySchedule = Boolean(
+      scheduledInspection?.nextFireAt && isSameLocalDay(scheduledInspection.nextFireAt, now),
+    );
+    return computeNextReminderDate({
+      now,
+      time: reminderTime,
+      dueSummary: dueQuery.data?.summary ?? null,
+      allowTodayOverride: hasUnsavedReminderChanges || hasConfirmedTodaySchedule,
+    });
+  }, [
+    dueQuery.data?.summary,
+    hasUnsavedReminderChanges,
+    now,
+    reminderTime,
+    scheduledInspection?.nextFireAt,
+  ]);
+
+  const dueSummary = dueQuery.data?.summary ?? null;
+  const isTodayZeroDueWithCards =
+    Boolean(dueSummary) && (dueSummary?.dueCount ?? 0) === 0 && (dueSummary?.totalCards ?? 0) > 0;
 
   const isGoogleAccount = authProvider === "google";
 
@@ -216,16 +249,33 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
         reminderEnabled: effectiveEnabled,
         reminderTime: trimmedTime,
       });
-      setUser(updated);
+
+      // Đồng bộ kèm explicitUserSave TRƯỚC khi gọi setUser để lưu override hôm nay trước khi watcher chạy
       const syncResult = await syncStudyReminderForUser({
         user: updated,
         dueSummary: dueQuery.data?.summary ?? null,
+        explicitUserSave: true,
       });
+      setUser(updated);
+      const inspection = await inspectScheduledStudyReminders(updated.id);
+      setScheduledInspection(inspection);
+      setNow(new Date());
+
+      if (updated.reminderEnabled && syncResult.status === "error") {
+        setFeedback({
+          tone: "error",
+          text:
+            syncResult.errorMessage ??
+            "Đã lưu lên tài khoản nhưng hệ điều hành không đặt được lịch thông báo. Vui lòng kiểm tra quyền thông báo và thử lại.",
+        });
+        return;
+      }
+
       setFeedback({
         tone: "success",
         text: updated.reminderEnabled
           ? syncResult.nextFireAt
-            ? `Đã lưu nhắc ôn lúc ${updated.reminderTime}. Lần nhắc kế tiếp: ${formatCountdownToReminder(syncResult.nextFireAt)}.`
+            ? `Đã lưu nhắc ôn lúc ${updated.reminderTime}. Lần nhắc kế tiếp: ${formatCountdownToReminder(syncResult.nextFireAt)}${syncResult.scheduledCount && syncResult.scheduledCount > 1 ? ` (kèm ${syncResult.scheduledCount - 1} ngày dự phòng)` : ""}.`
             : `Đã lưu giờ nhắc ôn lúc ${updated.reminderTime}.`
           : "Đã tắt thông báo nhắc ôn và hủy các lịch đã đặt trên thiết bị.",
       });
@@ -701,6 +751,22 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
           }
         />
 
+        {hasUnsavedReminderChanges ? (
+          <InfoCallout
+            tone="violet"
+            title="Bạn có thay đổi chưa lưu"
+            body={
+              reminderEnabled
+                ? `Bấm “Lưu cài đặt nhắc ôn” bên dưới để áp dụng lịch mới (${reminderTime}) lên thiết bị.${
+                    isTodayZeroDueWithCards && isSameLocalDay(previewNextFireDate, now)
+                      ? " Hôm nay bạn chưa có thẻ đến hạn, nhưng bấm Lưu vẫn sẽ đặt nhắc cho khung giờ hôm nay."
+                      : ""
+                  }`
+                : "Bấm “Lưu cài đặt nhắc ôn” bên dưới để tắt và hủy toàn bộ lịch nhắc trên thiết bị."
+            }
+          />
+        ) : null}
+
         <View
           style={[
             styles.clockInfoBox,
@@ -710,21 +776,55 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
           <View style={styles.clockInfoRow}>
             <Clock size={14} strokeWidth={2} color={colors.textMuted} />
             <Text style={[styles.clockInfoText, { color: colors.textSecondary }]}>
-              Giờ thiết bị hiện tại: <Text style={{ fontWeight: "700", color: colors.textPrimary }}>{formatDeviceClock(now)}</Text>
+              Giờ thiết bị hiện tại:{" "}
+              <Text style={{ fontWeight: "700", color: colors.textPrimary }}>
+                {formatDeviceClock(now)}
+              </Text>
             </Text>
           </View>
           <View style={styles.clockInfoRow}>
-            <BellRing size={14} strokeWidth={2} color={reminderEnabled ? colors.primaryDark : colors.textMuted} />
+            <BellRing
+              size={14}
+              strokeWidth={2}
+              color={reminderEnabled ? colors.primaryDark : colors.textMuted}
+            />
             <Text style={[styles.clockInfoText, { color: colors.textSecondary }]}>
               {reminderEnabled
-                ? `Lần nhắc kế tiếp: ${formatCountdownToReminder(previewNextFireDate, now)}`
+                ? `Lần nhắc dự kiến: ${formatCountdownToReminder(previewNextFireDate, now)}`
                 : "Thông báo nhắc ôn đang tắt (khi đăng xuất cũng tự động hủy toàn bộ lịch)."}
             </Text>
           </View>
+
+          {Platform.OS !== "web" && savedReminderEnabled && permissionStatus === "granted" ? (
+            <View style={[styles.clockInfoRow, styles.osStatusRow, { borderTopColor: colors.border }]}>
+              {scheduledInspection?.nextFireAt ? (
+                <>
+                  <CheckCircle2 size={14} strokeWidth={2.2} color={colors.success} />
+                  <Text style={[styles.clockInfoText, { color: colors.success }]}>
+                    Thiết bị đã xác nhận lịch:{" "}
+                    <Text style={{ fontWeight: "700", color: colors.success }}>
+                      {formatCountdownToReminder(scheduledInspection.nextFireAt, now)}
+                    </Text>
+                    {scheduledInspection.count > 1
+                      ? ` · tổng ${scheduledInspection.count} mốc chờ`
+                      : ""}
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle size={14} strokeWidth={2.2} color={colors.warning} />
+                  <Text style={[styles.clockInfoText, { color: colors.warning }]}>
+                    Chưa thấy lịch đang chờ trên hệ điều hành — hãy bấm “Lưu cài đặt nhắc ôn” để
+                    đồng bộ lại.
+                  </Text>
+                </>
+              )}
+            </View>
+          ) : null}
         </View>
 
         <DuoQuizButton
-          label="Lưu cài đặt nhắc ôn"
+          label={hasUnsavedReminderChanges ? "Lưu cài đặt nhắc ôn (có thay đổi)" : "Lưu cài đặt nhắc ôn"}
           variant="primary"
           loading={isSaving}
           onPress={() => {
@@ -741,6 +841,23 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
               void handleSendTestReminder();
             }}
           />
+        ) : null}
+
+        {Platform.OS === "android" ? (
+          <InfoCallout
+            tone="neutral"
+            title="Để thông báo nổ đúng giờ khi tắt màn hình"
+            body="Trên Android 12+ (đặc biệt Samsung, Xiaomi, OPPO, Vivo), chế độ tiết kiệm pin có thể làm thông báo chạy nền trễ vài phút. Hãy đặt Pin của DuoQuiz thành “Không hạn chế” trong Cài đặt ứng dụng."
+            style={styles.androidTipBox}
+          >
+            <DuoQuizButton
+              label="Mở Cài đặt pin & thông báo ứng dụng"
+              variant="secondary"
+              onPress={() => {
+                void Linking.openSettings();
+              }}
+            />
+          </InfoCallout>
         ) : null}
       </View>
     </>

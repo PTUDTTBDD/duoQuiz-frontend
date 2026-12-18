@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { AppState } from "react-native";
+import { useCallback, useEffect, useRef } from "react";
+import { AppState, Platform } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments, type Href } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -10,8 +10,13 @@ import { useAuthStore } from "@/features/auth/store/auth.store";
 import {
   cancelAllStudyReminders,
   configureNotificationsRuntime,
+  deliverForegroundStudyReminderIfDue,
+  getLastReminderSyncSnapshot,
+  subscribeForegroundReminderDeliveries,
   subscribeNotificationResponses,
+  subscribeReminderSyncUpdates,
   syncStudyReminderForUser,
+  type ReminderSyncSnapshot,
 } from "@/features/notifications/notifications.service";
 import { resolveNotificationTargetRoute } from "@/features/notifications/reminder-schedule";
 import { useDueReviewsQuery } from "@/features/reviews/hooks/useReviews";
@@ -91,15 +96,91 @@ function StudyReminderSyncWatcher() {
   activeUserIdRef.current = userId;
   const summaryRef = useRef(summary);
   summaryRef.current = summary;
+  const foregroundTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestSyncRef = useRef<ReminderSyncSnapshot | null>(getLastReminderSyncSnapshot());
+
+  const clearForegroundTimer = useCallback(() => {
+    if (foregroundTimerRef.current) {
+      clearTimeout(foregroundTimerRef.current);
+      foregroundTimerRef.current = null;
+    }
+  }, []);
+
+  // Đặt lớp dự phòng bắn đúng giây `:00` khi ứng dụng đang mở (foreground),
+  // tránh độ trễ vài phút của Android inexact alarm trên Android 12+ khi đang kiểm thử hoặc đang dùng app.
+  const armForegroundFallbackTimer = useCallback(
+    (snapshot: ReminderSyncSnapshot | null) => {
+      clearForegroundTimer();
+      if (Platform.OS === "web") return;
+      if (AppState.currentState !== "active") return;
+      if (!snapshot || snapshot.status !== "scheduled" || !snapshot.nextFireAt) return;
+
+      const currentUser = useAuthStore.getState().user;
+      if (!currentUser || !currentUser.reminderEnabled || currentUser.id !== snapshot.userId) {
+        return;
+      }
+
+      const targetDate = snapshot.nextFireAt;
+      const delayMs = targetDate.getTime() - Date.now();
+      if (delayMs < -5_000) {
+        return;
+      }
+
+      const MAX_STEP_MS = 25 * 60 * 1000;
+      if (delayMs > MAX_STEP_MS) {
+        foregroundTimerRef.current = setTimeout(() => {
+          armForegroundFallbackTimer(latestSyncRef.current);
+        }, MAX_STEP_MS);
+        return;
+      }
+
+      // Chờ thêm 450ms sau mốc `:00` để ưu tiên OS alarm nếu hệ điều hành bắn đúng giờ;
+      // nếu OS chưa bắn, lớp dự phòng sẽ bắn ngay lập tức và hủy slot-0 chống lặp.
+      const waitMs = Math.max(250, delayMs + 450);
+      foregroundTimerRef.current = setTimeout(() => {
+        foregroundTimerRef.current = null;
+        if (AppState.currentState !== "active") return;
+        const latestUser = useAuthStore.getState().user;
+        if (!latestUser || !latestUser.reminderEnabled || latestUser.id !== snapshot.userId) {
+          return;
+        }
+        void deliverForegroundStudyReminderIfDue({
+          user: latestUser,
+          targetDate,
+          dueSummary: summaryRef.current,
+          isExplicitTodayOverride: Boolean(snapshot.usedTodayOverride),
+        }).then((delivered) => {
+          if (delivered) {
+            void syncStudyReminderForUser({
+              user: latestUser,
+              dueSummary: summaryRef.current,
+            });
+          }
+        });
+      }, waitMs);
+    },
+    [clearForegroundTimer],
+  );
 
   useEffect(() => {
     void configureNotificationsRuntime();
-  }, []);
+    const unsubDeliveries = subscribeForegroundReminderDeliveries();
+    const unsubSync = subscribeReminderSyncUpdates((snapshot) => {
+      latestSyncRef.current = snapshot;
+      armForegroundFallbackTimer(snapshot);
+    });
+    return () => {
+      clearForegroundTimer();
+      unsubDeliveries();
+      unsubSync();
+    };
+  }, [armForegroundFallbackTimer, clearForegroundTimer]);
 
   // Đồng bộ lịch nhắc ôn mỗi khi user, trạng thái bật/tắt, giờ nhắc hoặc số câu đến hạn thay đổi
   useEffect(() => {
     if (!isHydrated) return;
     if (!userId) {
+      clearForegroundTimer();
       void cancelAllStudyReminders();
       return;
     }
@@ -116,6 +197,7 @@ function StudyReminderSyncWatcher() {
           : null,
     });
   }, [
+    clearForegroundTimer,
     dueCount,
     isHydrated,
     nextDueAt,
@@ -129,7 +211,10 @@ function StudyReminderSyncWatcher() {
   // Đồng bộ lại theo đồng hồ thực của thiết bị mỗi khi người dùng quay lại app từ nền
   useEffect(() => {
     const sub = AppState.addEventListener("change", (nextState) => {
-      if (nextState !== "active") return;
+      if (nextState !== "active") {
+        clearForegroundTimer();
+        return;
+      }
       const currentUser = useAuthStore.getState().user;
       if (!currentUser) {
         void cancelAllStudyReminders();
@@ -141,7 +226,7 @@ function StudyReminderSyncWatcher() {
       });
     });
     return () => sub.remove();
-  }, []);
+  }, [clearForegroundTimer]);
 
   // Xử lý chạm vào thông báo (kể cả khi mở từ cold start) — chỉ điều hướng nếu khớp đúng tài khoản đang đăng nhập
   useEffect(() => {

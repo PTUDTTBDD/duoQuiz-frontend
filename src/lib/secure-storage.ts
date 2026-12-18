@@ -8,6 +8,13 @@ const LAST_USER_ID_KEY = "duoquiz.last_user_id";
 const THEME_MODE_KEY = "duoquiz.theme_mode";
 const ONBOARDING_SEEN_USER_PREFIX = "duoquiz.onboarding_seen.";
 const ATTEMPT_FLAGS_PREFIX = "duoquiz.attempt_flags.";
+const REMINDER_TODAY_OVERRIDE_KEY = "duoquiz.reminder_today_override";
+
+export interface StoredReminderTodayOverride {
+  userId: string;
+  dateKey: string;
+  time: string;
+}
 
 export type AuthProviderType = "email" | "google";
 export type ThemeMode = "light" | "dark" | "system";
@@ -161,4 +168,36 @@ export async function saveAttemptFlaggedQuestionIds(
 export async function clearAttemptFlaggedQuestionIds(attemptId: string): Promise<void> {
   if (!attemptId.trim()) return;
   await deleteItem(buildAttemptFlagsKey(attemptId)).catch(() => undefined);
+}
+
+export async function saveReminderTodayOverride(
+  override: StoredReminderTodayOverride,
+): Promise<void> {
+  await setItem(REMINDER_TODAY_OVERRIDE_KEY, JSON.stringify(override)).catch(() => undefined);
+}
+
+export async function getReminderTodayOverride(): Promise<StoredReminderTodayOverride | null> {
+  try {
+    const raw = await getItem(REMINDER_TODAY_OVERRIDE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredReminderTodayOverride>;
+    if (
+      typeof parsed.userId === "string" &&
+      typeof parsed.dateKey === "string" &&
+      typeof parsed.time === "string"
+    ) {
+      return {
+        userId: parsed.userId,
+        dateKey: parsed.dateKey,
+        time: parsed.time,
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function clearReminderTodayOverride(): Promise<void> {
+  await deleteItem(REMINDER_TODAY_OVERRIDE_KEY).catch(() => undefined);
 }

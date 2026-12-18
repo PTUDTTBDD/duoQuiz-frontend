@@ -9,8 +9,11 @@ import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/Respons
 import { ReviewSummaryCard } from "@/components/ui/ReviewSummaryCard/ReviewSummaryCard";
 import { useAuthStore } from "@/features/auth/store/auth.store";
 import {
+  getLastReminderSyncSnapshot,
   getReminderPermissionStatus,
+  subscribeReminderSyncUpdates,
   type ReminderPermissionStatus,
+  type ReminderSyncSnapshot,
 } from "@/features/notifications/notifications.service";
 import {
   computeNextReminderDate,
@@ -42,6 +45,9 @@ export function HomePage() {
 
   const [now, setNow] = useState(() => new Date());
   const [permissionStatus, setPermissionStatus] = useState<ReminderPermissionStatus>("undetermined");
+  const [reminderSyncSnapshot, setReminderSyncSnapshot] = useState<ReminderSyncSnapshot | null>(
+    () => getLastReminderSyncSnapshot(),
+  );
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const refreshPermission = useCallback(() => {
@@ -51,6 +57,7 @@ export function HomePage() {
   // Cập nhật đồng hồ thực của thiết bị mỗi 30 giây để đếm ngược nhắc ôn luôn khớp thời gian thực
   useEffect(() => {
     refreshPermission();
+    const unsubSync = subscribeReminderSyncUpdates(setReminderSyncSnapshot);
     const timer = setInterval(() => setNow(new Date()), 30_000);
     const appStateSub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
@@ -59,6 +66,7 @@ export function HomePage() {
       }
     });
     return () => {
+      unsubSync();
       clearInterval(timer);
       appStateSub.remove();
     };
@@ -112,11 +120,22 @@ export function HomePage() {
       };
     }
 
-    const nextFireAt = computeNextReminderDate({
-      now,
-      time: reminderTime,
-      dueSummary: summary ?? null,
-    });
+    const syncedNextFire =
+      reminderSyncSnapshot &&
+      reminderSyncSnapshot.status === "scheduled" &&
+      reminderSyncSnapshot.userId === user?.id &&
+      reminderSyncSnapshot.nextFireAt &&
+      reminderSyncSnapshot.nextFireAt.getTime() > now.getTime()
+        ? reminderSyncSnapshot.nextFireAt
+        : null;
+
+    const nextFireAt =
+      syncedNextFire ??
+      computeNextReminderDate({
+        now,
+        time: reminderTime,
+        dueSummary: summary ?? null,
+      });
     const countdown = formatCountdownToReminder(nextFireAt, now);
 
     return {
@@ -128,7 +147,7 @@ export function HomePage() {
           ? `Lịch kế tiếp: ${countdown} (đẩy thông báo trên app Android/iOS).`
           : `Lần nhắc kế tiếp: ${countdown}`,
     };
-  }, [now, permissionStatus, reminderEnabled, reminderTime, summary]);
+  }, [now, permissionStatus, reminderEnabled, reminderSyncSnapshot, reminderTime, summary, user?.id]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -191,7 +210,7 @@ export function HomePage() {
           >
             <View style={styles.statusHeaderRow}>
               <Text style={[styles.statusTitle, { color: colors.textMuted }]}>
-                PHÂN PHỐI CÁC CÂU TRẢ LỜI SAI CHO TỪNG MỐC THỜI GIAN ÔN TẬP
+                SỐ CÂU CẦN ÔN CHO TỪNG MỐC
               </Text>
               <View
                 style={[

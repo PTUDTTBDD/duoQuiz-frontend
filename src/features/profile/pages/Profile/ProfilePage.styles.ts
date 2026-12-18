@@ -151,6 +151,15 @@ export const styles = StyleSheet.create({
     lineHeight: 18,
     flex: 1,
   },
+  osStatusRow: {
+    borderTopWidth: 1,
+    paddingTop: 6,
+    marginTop: 4,
+    alignItems: "flex-start",
+  },
+  androidTipBox: {
+    marginTop: 4,
+  },
   actions: {
     gap: spacing.sm + 2,
     marginTop: spacing.sm,
