@@ -275,9 +275,9 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
         tone: "success",
         text: updated.reminderEnabled
           ? syncResult.nextFireAt
-            ? `Đã lưu nhắc ôn lúc ${updated.reminderTime}. Lần nhắc kế tiếp: ${formatCountdownToReminder(syncResult.nextFireAt)}${syncResult.scheduledCount && syncResult.scheduledCount > 1 ? ` (kèm ${syncResult.scheduledCount - 1} ngày dự phòng)` : ""}.`
+            ? `Đã lưu nhắc ôn lúc ${updated.reminderTime}. Lần nhắc kế tiếp: ${formatCountdownToReminder(syncResult.nextFireAt)}.`
             : `Đã lưu giờ nhắc ôn lúc ${updated.reminderTime}.`
-          : "Đã tắt thông báo nhắc ôn và hủy các lịch đã đặt trên thiết bị.",
+          : "Đã tắt thông báo nhắc ôn và hủy lịch trên thiết bị.",
       });
     } catch (error) {
       setFeedback({
@@ -801,12 +801,12 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
                 <>
                   <CheckCircle2 size={14} strokeWidth={2.2} color={colors.success} />
                   <Text style={[styles.clockInfoText, { color: colors.success }]}>
-                    Thiết bị đã xác nhận lịch:{" "}
+                    Đã đặt lịch trên máy:{" "}
                     <Text style={{ fontWeight: "700", color: colors.success }}>
                       {formatCountdownToReminder(scheduledInspection.nextFireAt, now)}
                     </Text>
                     {scheduledInspection.count > 1
-                      ? ` · tổng ${scheduledInspection.count} mốc chờ`
+                      ? ` · tự nhắc ${scheduledInspection.count} ngày tới`
                       : ""}
                   </Text>
                 </>
