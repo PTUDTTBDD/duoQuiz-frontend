@@ -2,6 +2,13 @@ import type { AppColors } from "@/theme/colors";
 
 export type QuizPaletteMode = "IMMEDIATE" | "REVIEW_AFTER_SUBMIT";
 
+export type PreSubmitFilter =
+  | "all"
+  | "answered"
+  | "unanswered"
+  | "flagged_unanswered"
+  | "flagged";
+
 export interface PaletteAnswerLike {
   selectedIndex: number;
   isCorrect?: boolean | null;
@@ -32,6 +39,8 @@ export interface PaletteStats {
   correctCount: number;
   wrongCount: number;
   unansweredCount: number;
+  flaggedCount: number;
+  flaggedUnansweredCount: number;
 }
 
 export function getPaletteColumnCount(isTablet: boolean): number {
@@ -39,28 +48,39 @@ export function getPaletteColumnCount(isTablet: boolean): number {
 }
 
 /**
- * Chia danh sách chỉ số câu hỏi (0..totalQuestions-1) thành từng hàng có độ dài cố định `columns`.
- * Các ô dư ở hàng cuối được điền `null` để mỗi hàng luôn dàn đều 100% chiều ngang
- * mà không kéo giãn bất thường ô cuối cùng và không để trống bất cân xứng bên phải.
+ * Chia danh sách phần tử bất kỳ thành từng hàng có đúng `columns` ô (điền `null` cho ô trống cuối hàng)
+ * để lưới luôn giãn đều 100% chiều ngang mà không kéo giãn ô lẻ.
  */
-export function chunkQuestionIndices(
-  totalQuestions: number,
-  columns: number
-): Array<Array<number | null>> {
-  const safeTotal = Math.max(0, Math.floor(totalQuestions));
+export function chunkItemsIntoGrid<T>(
+  items: readonly T[],
+  columns: number,
+): Array<Array<T | null>> {
   const safeCols = Math.max(1, Math.floor(columns));
-  if (safeTotal === 0) return [];
+  if (items.length === 0) return [];
 
-  const rows: Array<Array<number | null>> = [];
-  for (let start = 0; start < safeTotal; start += safeCols) {
-    const row: Array<number | null> = [];
+  const rows: Array<Array<T | null>> = [];
+  for (let start = 0; start < items.length; start += safeCols) {
+    const row: Array<T | null> = [];
     for (let offset = 0; offset < safeCols; offset += 1) {
       const idx = start + offset;
-      row.push(idx < safeTotal ? idx : null);
+      row.push(idx < items.length ? items[idx] : null);
     }
     rows.push(row);
   }
   return rows;
+}
+
+/**
+ * Chia danh sách chỉ số câu hỏi (0..totalQuestions-1) thành từng hàng có độ dài cố định `columns`.
+ */
+export function chunkQuestionIndices(
+  totalQuestions: number,
+  columns: number,
+): Array<Array<number | null>> {
+  const safeTotal = Math.max(0, Math.floor(totalQuestions));
+  if (safeTotal === 0) return [];
+  const indices = Array.from({ length: safeTotal }, (_, i) => i);
+  return chunkItemsIntoGrid(indices, columns);
 }
 
 export function resolveQuestionCellVisual(params: {
@@ -150,14 +170,24 @@ export function resolveQuestionCellVisual(params: {
 
 export function summarizePaletteStats(
   questionIds: readonly string[],
-  answersByQuestion: Readonly<Record<string, PaletteAnswerLike | undefined>>
+  answersByQuestion: Readonly<Record<string, PaletteAnswerLike | undefined>>,
+  flaggedQuestionIds?: ReadonlySet<string>,
 ): PaletteStats {
   let answeredCount = 0;
   let correctCount = 0;
   let wrongCount = 0;
+  let flaggedCount = 0;
+  let flaggedUnansweredCount = 0;
 
   for (const id of questionIds) {
     const answer = answersByQuestion[id];
+    const isFlagged = Boolean(flaggedQuestionIds?.has(id));
+    if (isFlagged) {
+      flaggedCount += 1;
+      if (!answer) {
+        flaggedUnansweredCount += 1;
+      }
+    }
     if (!answer) continue;
     answeredCount += 1;
     if (answer.isCorrect === true) {
@@ -174,6 +204,35 @@ export function summarizePaletteStats(
     correctCount,
     wrongCount,
     unansweredCount: Math.max(0, total - answeredCount),
+    flaggedCount,
+    flaggedUnansweredCount,
   };
 }
 
+export function filterPaletteQuestionIndices(params: {
+  questionIds: readonly string[];
+  answersByQuestion: Readonly<Record<string, PaletteAnswerLike | undefined>>;
+  flaggedQuestionIds: ReadonlySet<string>;
+  filter: PreSubmitFilter;
+}): number[] {
+  const { questionIds, answersByQuestion, flaggedQuestionIds, filter } = params;
+  const matched: number[] = [];
+
+  for (let idx = 0; idx < questionIds.length; idx += 1) {
+    const qId = questionIds[idx];
+    const isAnswered = Boolean(answersByQuestion[qId]);
+    const isFlagged = flaggedQuestionIds.has(qId);
+
+    if (
+      filter === "all" ||
+      (filter === "answered" && isAnswered) ||
+      (filter === "unanswered" && !isAnswered) ||
+      (filter === "flagged" && isFlagged) ||
+      (filter === "flagged_unanswered" && isFlagged && !isAnswered)
+    ) {
+      matched.push(idx);
+    }
+  }
+
+  return matched;
+}

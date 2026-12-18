@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as DocumentPicker from "expo-document-picker";
@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileText,
+  Plus,
   Upload,
   X,
 } from "@/components/ui/Icons/LucideIcons";
@@ -37,7 +38,8 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { colors } = useAppTheme();
-  const { data: subjects = [] } = useSubjectsQuery();
+  const subjectsQuery = useSubjectsQuery();
+  const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
   const { data: limits } = useDocumentLimitsQuery();
   const maxPdfPages = limits?.maxPdfPages ?? MAX_PDF_PAGES;
 
@@ -248,13 +250,21 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
             </View>
           ) : null}
 
-          {!selectedSubjectId && subjects.length === 0 ? (
-            <InfoCallout
-              tone="error"
-              title="Chưa có môn học nào"
-              body="Bạn cần tạo ít nhất một môn học trước khi tải slide PDF lên."
-              style={styles.callout}
-            />
+          {!subjectsQuery.isLoading && !selectedSubjectId && subjects.length === 0 ? (
+            <View style={styles.callout}>
+              <InfoCallout
+                tone="error"
+                title="Chưa có thư mục môn học nào"
+                body="Bạn cần tạo ít nhất một thư mục chứa môn học trước khi tải slide PDF lên."
+                style={styles.callout}
+              />
+              <DuoQuizButton
+                label="Tạo thư mục môn học ngay"
+                variant="primary"
+                leftIcon={<Plus size={18} strokeWidth={2.2} color={colors.onPrimary} />}
+                onPress={() => router.push("/subjects/create" as Href)}
+              />
+            </View>
           ) : null}
 
           <Pressable

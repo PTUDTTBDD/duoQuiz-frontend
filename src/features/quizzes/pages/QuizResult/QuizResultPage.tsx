@@ -22,6 +22,10 @@ import {
   type AttemptReviewItem,
   type QuestionSource,
 } from "@/features/quizzes/api/quizzes.api";
+import {
+  QuestionVerificationBadge,
+  QuestionVerificationCard,
+} from "@/features/quizzes/components/QuestionVerificationBadge/QuestionVerificationBadge";
 import { useAttemptQuery, useQuizDetailQuery } from "@/features/quizzes/hooks/useQuizzes";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./QuizResultPage.styles";
@@ -309,6 +313,8 @@ export function QuizResultPage({ quizId, attemptId }: QuizResultPageProps) {
                   </View>
                 </View>
 
+                <QuestionVerificationBadge status={item.verification?.status} />
+
                 <RichMathText
                   content={item.questionText}
                   textStyle={styles.questionTextStyle}
@@ -364,6 +370,11 @@ export function QuizResultPage({ quizId, attemptId }: QuizResultPageProps) {
                   </Text>
                   <RichMathText content={item.explanation} color={colors.textPrimary} />
                 </View>
+
+                <QuestionVerificationCard
+                  verification={item.verification}
+                  attemptCompletedAt={attempt.completedAt}
+                />
 
                 <View style={[styles.sourceBox, { borderTopColor: colors.border }]}>
                   {primarySource ? (

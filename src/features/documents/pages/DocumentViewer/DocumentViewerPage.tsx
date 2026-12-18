@@ -450,10 +450,14 @@ export function DocumentViewerPage({
     }
   }, [currentIndex, documentId, pageItems, queryClient]);
 
-  // Hỗ trợ phím mũi tên trái/phải trên Web (kèm hiệu ứng trượt mượt)
+  // Hỗ trợ phím Escape để thu gọn bảng trích dẫn và mũi tên trái/phải đổi trang trên Web
   useEffect(() => {
     if (Platform.OS !== "web" || typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && evidenceExpanded) {
+        setEvidenceExpanded(false);
+        return;
+      }
       if (isTransitioning.value === 1) return;
       if (event.key === "ArrowRight" && nextPageNumber !== null) {
         animateToNeighborPage("next");
@@ -463,7 +467,13 @@ export function DocumentViewerPage({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [animateToNeighborPage, isTransitioning, nextPageNumber, prevPageNumber]);
+  }, [animateToNeighborPage, evidenceExpanded, isTransitioning, nextPageNumber, prevPageNumber]);
+
+  const dismissEvidenceIfOpen = useCallback(() => {
+    if (evidenceExpanded) {
+      setEvidenceExpanded(false);
+    }
+  }, [evidenceExpanded]);
 
   useEffect(() => {
     setImageError(false);
@@ -751,11 +761,15 @@ export function DocumentViewerPage({
           <Text style={[styles.backText, { color: colors.primaryDark }]}>Quay lại</Text>
         </Pressable>
 
-        <View style={styles.topCenter}>
+        <Pressable
+          disabled={!evidenceExpanded}
+          onPress={dismissEvidenceIfOpen}
+          style={styles.topCenter}
+        >
           <Text style={[styles.pageTitle, { color: colors.textPrimary }]}>
             {totalPages > 0 ? `Trang ${currentPage} / ${totalPages}` : `Trang ${currentPage}`}
           </Text>
-        </View>
+        </Pressable>
 
         <View style={styles.topRight}>
           {zoomPercent > 100 ? (
@@ -818,7 +832,11 @@ export function DocumentViewerPage({
             { backgroundColor: colors.primaryTintSurface, borderBottomColor: colors.border },
           ]}
         >
-          <View style={styles.sourceBannerTextWrap}>
+          <Pressable
+            disabled={!evidenceExpanded}
+            onPress={dismissEvidenceIfOpen}
+            style={styles.sourceBannerTextWrap}
+          >
             <Text
               style={[styles.sourceBannerTitle, { color: colors.primaryDark }]}
               numberOfLines={1}
@@ -832,7 +850,7 @@ export function DocumentViewerPage({
                   ? `Đang xem trang lân cận (nguồn gốc ở Trang ${initialPage}).`
                   : "Không có tọa độ đoạn cụ thể — đang hiển thị toàn trang nguồn."}
             </Text>
-          </View>
+          </Pressable>
           {showSourceBbox ? (
             <Pressable
               accessibilityRole="button"
@@ -1098,14 +1116,18 @@ export function DocumentViewerPage({
           },
         ]}
       >
-        <View style={styles.footerHeaderRow}>
+        <Pressable
+          disabled={!evidenceExpanded}
+          onPress={dismissEvidenceIfOpen}
+          style={styles.footerHeaderRow}
+        >
           <Text style={[styles.footerHint, { color: colors.textMuted }]}>
             Danh sách trang ({pageItems.length})
           </Text>
           <Text style={[styles.footerHint, { color: colors.textMuted }]}>
             Vuốt ngang để đổi trang
           </Text>
-        </View>
+        </Pressable>
 
         <FlatList
           ref={pageListRef}

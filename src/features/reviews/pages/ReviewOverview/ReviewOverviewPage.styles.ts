@@ -49,6 +49,42 @@ export const styles = StyleSheet.create({
     fontSize: 13.5,
     lineHeight: 19,
   },
+  prerequisiteHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  prerequisiteIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  prerequisiteTitleWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  prerequisiteBadgeText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  stepsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  stepChip: {
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  stepChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
   sectionLabel: {
     fontSize: 11,
     fontWeight: "700",

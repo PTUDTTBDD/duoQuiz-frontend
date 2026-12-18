@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  Folder,
   MessageSquare,
   Minus,
   Plus,
@@ -60,6 +61,23 @@ const QUICK_PROMPT_CHIPS = [
   "Ưu tiên câu hỏi bẫy dễ nhầm lẫn",
   "Chỉ hỏi 20 trang đầu của tài liệu",
 ];
+const SUBJECT_PREREQUISITE_STEPS = [
+  {
+    step: "1",
+    title: "Tạo thư mục môn học",
+    description: "Tạo thư mục để gom slide và bộ quiz theo từng môn.",
+  },
+  {
+    step: "2",
+    title: "Tải lên tài liệu PDF",
+    description: "Thêm slide bài giảng PDF vào môn học vừa tạo để hệ thống xử lý.",
+  },
+  {
+    step: "3",
+    title: "Cấu hình và tạo bộ quiz",
+    description: "Chọn tài liệu nguồn, số câu hỏi và chế độ làm bài mong muốn.",
+  },
+] as const;
 
 export function ConfigureQuizPage({
   initialSubjectId,
@@ -71,12 +89,23 @@ export function ConfigureQuizPage({
   const subjectsQuery = useSubjectsQuery();
   const subjects = useMemo(() => subjectsQuery.data ?? [], [subjectsQuery.data]);
   const [selectedSubjectId, setSelectedSubjectId] = useState(initialSubjectId ?? "");
+  const isSubjectsLoading = !initialSubjectId && subjectsQuery.isLoading;
+  const isSubjectsError = !initialSubjectId && subjectsQuery.isError && subjects.length === 0;
+  const hasNoSubjects =
+    !initialSubjectId && !subjectsQuery.isLoading && !subjectsQuery.isError && subjects.length === 0;
 
   useEffect(() => {
-    if (!selectedSubjectId && subjects.length > 0) {
+    if (initialSubjectId) return;
+    if (subjects.length === 0) {
+      if (selectedSubjectId) {
+        setSelectedSubjectId("");
+      }
+      return;
+    }
+    if (!selectedSubjectId || !subjects.some((subj) => subj.id === selectedSubjectId)) {
       setSelectedSubjectId(subjects[0].id);
     }
-  }, [selectedSubjectId, subjects]);
+  }, [initialSubjectId, selectedSubjectId, subjects]);
 
   const docsQuery = useSubjectDocumentsQuery(selectedSubjectId);
   const readyDocs = useMemo(
@@ -127,6 +156,10 @@ export function ConfigureQuizPage({
   };
 
   const handleGenerate = async () => {
+    if (hasNoSubjects) {
+      setGeneralError("Bạn cần tạo thư mục môn học trước khi tạo bộ quiz.");
+      return;
+    }
     if (!selectedSubjectId || selectedDocIds.length === 0) {
       setGeneralError("Vui lòng chọn môn học và ít nhất 1 tài liệu PDF đã sẵn sàng.");
       return;
@@ -240,44 +273,191 @@ export function ConfigureQuizPage({
             sát 100% slide bài giảng.
           </Text>
 
-          {!initialSubjectId && subjects.length > 0 ? (
+          {isSubjectsLoading ? (
             <View
               style={[
                 styles.sectionCard,
                 { backgroundColor: colors.surface, borderColor: colors.border },
               ]}
             >
-              <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>1. Môn học</Text>
-              <View style={styles.chipsWrap}>
-                {subjects.map((subj) => {
-                  const active = subj.id === selectedSubjectId;
+              <View style={styles.loaderBox}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={[styles.sectionHint, { color: colors.textMuted }]}>
+                  Đang kiểm tra danh sách thư mục môn học...
+                </Text>
+              </View>
+            </View>
+          ) : isSubjectsError ? (
+            <View
+              style={[
+                styles.sectionCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <InfoCallout
+                tone="error"
+                title="Không tải được danh sách môn học"
+                body={
+                  subjectsQuery.error instanceof ApiClientError
+                    ? subjectsQuery.error.message
+                    : "Vui lòng kiểm tra kết nối mạng và thử tải lại."
+                }
+              />
+              <DuoQuizButton
+                label="Thử tải lại"
+                variant="secondary"
+                onPress={() => {
+                  void subjectsQuery.refetch();
+                }}
+              />
+            </View>
+          ) : hasNoSubjects ? (
+            <View
+              style={[
+                styles.prerequisiteCard,
+                { backgroundColor: colors.surface, borderColor: colors.primary },
+              ]}
+            >
+              <View
+                style={[
+                  styles.prerequisiteIconWrap,
+                  { backgroundColor: colors.primarySoft, borderColor: colors.border },
+                ]}
+              >
+                <Folder size={26} strokeWidth={2} color={colors.primaryDark} />
+              </View>
+              <Text style={[styles.prerequisiteTitle, { color: colors.textPrimary }]}>
+                Cần tạo thư mục môn học trước khi tạo quiz
+              </Text>
+              <Text style={[styles.prerequisiteBody, { color: colors.textSecondary }]}>
+                Bạn chưa tạo thư mục cho môn học nào. Hãy tạo ít nhất một thư mục chứa môn học để
+                lưu slide bài giảng PDF, sau đó mới có thể cấu hình và tạo bộ quiz.
+              </Text>
+
+              <View style={styles.prerequisiteStepsList}>
+                {SUBJECT_PREREQUISITE_STEPS.map((item, index) => {
+                  const isCurrentStep = index === 0;
                   return (
-                    <Pressable
-                      key={subj.id}
-                      accessibilityRole="button"
-                      onPress={() => setSelectedSubjectId(subj.id)}
+                    <View
+                      key={item.step}
                       style={[
-                        styles.chip,
+                        styles.prerequisiteStepRow,
                         {
-                          backgroundColor: active ? colors.primarySoft : colors.canvas,
-                          borderColor: active ? colors.primary : colors.border,
+                          backgroundColor: isCurrentStep
+                            ? colors.primaryTintSurface
+                            : colors.canvas,
+                          borderColor: isCurrentStep ? colors.primary : colors.border,
                         },
                       ]}
                     >
-                      <Text
+                      <View
                         style={[
-                          styles.chipText,
-                          { color: active ? colors.primaryDark : colors.textPrimary },
+                          styles.prerequisiteStepBadge,
+                          {
+                            backgroundColor: isCurrentStep
+                              ? colors.primary
+                              : colors.surface,
+                            borderColor: isCurrentStep ? colors.primary : colors.border,
+                          },
                         ]}
                       >
-                        {subj.name}
-                      </Text>
-                    </Pressable>
+                        <Text
+                          style={[
+                            styles.prerequisiteStepNum,
+                            {
+                              color: isCurrentStep
+                                ? colors.onPrimary
+                                : colors.textSecondary,
+                            },
+                          ]}
+                        >
+                          {item.step}
+                        </Text>
+                      </View>
+                      <View style={styles.prerequisiteStepBody}>
+                        <Text
+                          style={[
+                            styles.prerequisiteStepTitle,
+                            {
+                              color: isCurrentStep
+                                ? colors.primaryDark
+                                : colors.textPrimary,
+                            },
+                          ]}
+                        >
+                          {item.title}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.prerequisiteStepDesc,
+                            { color: colors.textSecondary },
+                          ]}
+                        >
+                          {item.description}
+                        </Text>
+                      </View>
+                    </View>
                   );
                 })}
               </View>
+
+              <View style={styles.prerequisiteActions}>
+                <DuoQuizButton
+                  label="Tạo thư mục môn học ngay"
+                  variant="primary"
+                  leftIcon={<Plus size={18} strokeWidth={2.2} color={colors.onPrimary} />}
+                  onPress={() => router.push("/subjects/create" as Href)}
+                />
+                <DuoQuizButton
+                  label="Mở tab Môn học"
+                  variant="secondary"
+                  leftIcon={<Folder size={17} strokeWidth={2} color={colors.primaryDark} />}
+                  onPress={() => router.push("/(tabs)/subjects" as Href)}
+                />
+              </View>
             </View>
-          ) : null}
+          ) : (
+            <>
+              {!initialSubjectId && subjects.length > 0 ? (
+                <View
+                  style={[
+                    styles.sectionCard,
+                    { backgroundColor: colors.surface, borderColor: colors.border },
+                  ]}
+                >
+                  <Text style={[styles.sectionTitle, { color: colors.textPrimary }]}>
+                    1. Môn học
+                  </Text>
+                  <View style={styles.chipsWrap}>
+                    {subjects.map((subj) => {
+                      const active = subj.id === selectedSubjectId;
+                      return (
+                        <Pressable
+                          key={subj.id}
+                          accessibilityRole="button"
+                          onPress={() => setSelectedSubjectId(subj.id)}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: active ? colors.primarySoft : colors.canvas,
+                              borderColor: active ? colors.primary : colors.border,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.chipText,
+                              { color: active ? colors.primaryDark : colors.textPrimary },
+                            ]}
+                          >
+                            {subj.name}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
 
           <View
             style={[
@@ -774,6 +954,8 @@ export function ConfigureQuizPage({
               void handleGenerate();
             }}
           />
+            </>
+          )}
         </ResponsiveContainer>
       </KeyboardAwareScrollView>
     </SafeAreaView>

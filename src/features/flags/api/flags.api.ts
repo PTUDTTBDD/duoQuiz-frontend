@@ -18,9 +18,11 @@ export interface FlagQuestionResponse {
     questionId: string;
     reasonCode: FlagReasonCode;
     note: string | null;
+    verificationStatus?: "PENDING" | "VERIFYING" | "ACCEPTED_FIXED" | "REJECTED_VALID" | "FAILED";
     createdAt: string;
   };
   questionStatus: "ACTIVE" | "UNDER_REVIEW" | "HIDDEN";
+  remainingVerifications?: number;
 }
 
 export function flagQuestion(

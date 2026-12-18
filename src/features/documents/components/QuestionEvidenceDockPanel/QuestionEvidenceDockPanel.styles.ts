@@ -53,7 +53,21 @@ export const styles = StyleSheet.create({
     justifyContent: "flex-end",
     zIndex: 20,
   },
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1,
+  },
+  backdropPressable: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+  },
   drawerSheet: {
+    zIndex: 2,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     borderTopWidth: 1,

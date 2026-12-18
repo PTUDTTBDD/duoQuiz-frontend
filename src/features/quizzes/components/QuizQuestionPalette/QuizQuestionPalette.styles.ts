@@ -40,6 +40,18 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+  flagCountPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  flagCountText: {
+    fontSize: 11.5,
+    fontWeight: "700",
+  },
   dockBarRight: {
     flexDirection: "row",
     alignItems: "center",
@@ -172,6 +184,20 @@ export const styles = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
+  },
+  flagCornerTriangle: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+  },
+  legendFlagSwatch: {
+    width: 11,
+    height: 11,
+    borderRadius: 3.5,
+    borderWidth: 1,
+    overflow: "hidden",
     position: "relative",
   },
   cellSpacer: {

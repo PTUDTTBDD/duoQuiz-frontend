@@ -77,6 +77,7 @@ export function QuizDetailPage({
   const attempts = detailQuery.data?.attempts ?? [];
   const attemptStats = quiz?.attemptStats;
   const completedAttempts = attempts.filter((a) => Boolean(a.completedAt));
+  const pendingFlagCount = quiz?.pendingFlagCount ?? 0;
 
   const handleStartAttempt = async () => {
     if (!quiz) return;
@@ -86,12 +87,20 @@ export function QuizDetailPage({
         quizId: quiz.id,
         mode,
       });
+      const vSummary = created.verificationSummary;
       router.replace({
         pathname: "/quizzes/[quizId]/session",
         params: {
           quizId: quiz.id,
           attemptId: created.attempt.id,
           timerMinutes: mode === "REVIEW_AFTER_SUBMIT" && timerEnabled ? String(timerMinutes) : "0",
+          ...(vSummary && vSummary.processedCount > 0
+            ? {
+                verifiedProcessed: String(vSummary.processedCount),
+                verifiedRevised: String(vSummary.revisedCount),
+                verifiedConfirmed: String(vSummary.confirmedCount),
+              }
+            : {}),
         },
       } as Href);
     } catch (err) {
@@ -479,6 +488,22 @@ export function QuizDetailPage({
                 ) : null}
               </View>
 
+              {pendingFlagCount > 0 ? (
+                <InfoCallout
+                  title={
+                    createAttemptMutation.isPending
+                      ? `AI đang đối chứng ${pendingFlagCount} câu hỏi bị báo sai...`
+                      : `Có ${pendingFlagCount} câu hỏi chờ AI đối chứng`
+                  }
+                  body={
+                    createAttemptMutation.isPending
+                      ? "Hệ thống đang kiểm tra lại tài liệu PDF gốc kết hợp Web Search và cập nhật câu hỏi trước khi bắt đầu phiên làm bài."
+                      : "Khi bạn bắt đầu lượt làm bài mới, AI sẽ tự động đối chứng các câu bạn đã báo sai với tài liệu PDF gốc và Web Search rồi hiển thị trạng thái \"Đã đối chứng lại\"."
+                  }
+                  style={styles.callout}
+                />
+              ) : null}
+
               {startError ? (
                 <InfoCallout tone="error" body={startError} style={styles.callout} />
               ) : null}
@@ -502,7 +527,13 @@ export function QuizDetailPage({
                   />
                 ) : null}
                 <DuoQuizButton
-                  label={completedAttempts.length > 0 ? "Làm lại bài mới" : "Bắt đầu làm bài"}
+                  label={
+                    createAttemptMutation.isPending && pendingFlagCount > 0
+                      ? "Đang đối chứng câu hỏi..."
+                      : completedAttempts.length > 0
+                        ? "Làm lại bài mới"
+                        : "Bắt đầu làm bài"
+                  }
                   variant="primary"
                   loading={createAttemptMutation.isPending}
                   leftIcon={<Sparkles size={18} strokeWidth={2} color={colors.onPrimary} />}

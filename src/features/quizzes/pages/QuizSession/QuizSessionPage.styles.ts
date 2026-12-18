@@ -78,6 +78,19 @@ export const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "600",
   },
+  flagToggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    borderWidth: 1.25,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  flagToggleText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
   questionTextStyle: {
     fontSize: 17,
     fontWeight: "600",

@@ -9,19 +9,33 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Flag,
   XCircle,
 } from "@/components/ui/Icons/LucideIcons";
 import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { QuestionMediaGallery } from "@/components/ui/QuestionMediaGallery/QuestionMediaGallery";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { RichMathText } from "@/components/ui/RichMathText/RichMathText";
-import type { RecordedAttemptAnswer } from "@/features/quizzes/api/quizzes.api";
+import type {
+  RecordedAttemptAnswer,
+  VerificationBatchSummary,
+} from "@/features/quizzes/api/quizzes.api";
+import { PreSubmitReviewModal } from "@/features/quizzes/components/PreSubmitReviewModal/PreSubmitReviewModal";
+import {
+  QuestionVerificationBadge,
+  QuestionVerificationCard,
+} from "@/features/quizzes/components/QuestionVerificationBadge/QuestionVerificationBadge";
 import { QuizQuestionPalette } from "@/features/quizzes/components/QuizQuestionPalette/QuizQuestionPalette";
 import {
   useAttemptQuery,
   useCompleteAttemptMutation,
   useSubmitAnswerMutation,
 } from "@/features/quizzes/hooks/useQuizzes";
+import {
+  clearAttemptFlaggedQuestionIds,
+  getAttemptFlaggedQuestionIds,
+  saveAttemptFlaggedQuestionIds,
+} from "@/lib/secure-storage";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./QuizSessionPage.styles";
 
@@ -29,6 +43,7 @@ interface QuizSessionPageProps {
   quizId: string;
   attemptId: string;
   timerMinutes?: number;
+  initialVerificationSummary?: VerificationBatchSummary;
 }
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
@@ -40,7 +55,12 @@ function formatCountdown(totalSeconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSessionPageProps) {
+export function QuizSessionPage({
+  quizId,
+  attemptId,
+  timerMinutes = 0,
+  initialVerificationSummary,
+}: QuizSessionPageProps) {
   const router = useRouter();
   const { colors } = useAppTheme();
 
@@ -54,17 +74,35 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [paletteExpanded, setPaletteExpanded] = useState(false);
+  const [flaggedQuestionIds, setFlaggedQuestionIds] = useState<Set<string>>(() => new Set());
   const [answersByQuestion, setAnswersByQuestion] = useState<
     Record<string, RecordedAttemptAnswer>
   >({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [showVerificationBanner, setShowVerificationBanner] = useState(
+    Boolean(initialVerificationSummary && initialVerificationSummary.processedCount > 0)
+  );
   const [exitModalVisible, setExitModalVisible] = useState(false);
   const [submitModalVisible, setSubmitModalVisible] = useState(false);
+  const [preSubmitVisible, setPreSubmitVisible] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(
     timerMinutes >= 5 ? timerMinutes * 60 : null
   );
   const autoSubmittedRef = useRef(false);
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  // Nạp lại danh sách câu đã đặt cờ theo attemptId khi tiếp tục lượt làm dở
+  useEffect(() => {
+    let cancelled = false;
+    void getAttemptFlaggedQuestionIds(attemptId).then((ids) => {
+      if (!cancelled) {
+        setFlaggedQuestionIds(new Set(ids));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [attemptId]);
 
   useEffect(() => {
     scrollViewRef.current?.scrollTo({ y: 0, animated: false });
@@ -99,8 +137,10 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
     if (completeMutation.isPending) return;
     setActionError(null);
     setSubmitModalVisible(false);
+    setPreSubmitVisible(false);
     try {
       await completeMutation.mutateAsync();
+      await clearAttemptFlaggedQuestionIds(attemptId);
       router.replace({
         pathname: "/quizzes/[quizId]/result",
         params: { quizId, attemptId },
@@ -141,17 +181,36 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
 
   const currentQuestion = questions[currentIndex];
   const currentAnswer = currentQuestion ? answersByQuestion[currentQuestion.id] : undefined;
+  const isCurrentFlagged = currentQuestion ? flaggedQuestionIds.has(currentQuestion.id) : false;
   const answeredCount = Object.keys(answersByQuestion).length;
   const isImmediate = attempt?.mode === "IMMEDIATE";
   const isLastQuestion = currentIndex === questions.length - 1;
 
+  const handleToggleFlagCurrent = useCallback(() => {
+    if (!currentQuestion || isImmediate) return;
+    setFlaggedQuestionIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(currentQuestion.id)) {
+        next.delete(currentQuestion.id);
+      } else {
+        next.add(currentQuestion.id);
+      }
+      void saveAttemptFlaggedQuestionIds(attemptId, Array.from(next));
+      return next;
+    });
+  }, [attemptId, currentQuestion, isImmediate]);
+
   const handleRequestSubmit = useCallback(() => {
+    if (!isImmediate) {
+      setPreSubmitVisible(true);
+      return;
+    }
     if (answeredCount < questions.length) {
       setSubmitModalVisible(true);
     } else {
       void handleCompleteAttempt();
     }
-  }, [answeredCount, handleCompleteAttempt, questions.length]);
+  }, [answeredCount, handleCompleteAttempt, isImmediate, questions.length]);
 
   const handleSelectOption = async (optionIndex: number) => {
     if (!currentQuestion || !attempt || submitMutation.isPending) return;
@@ -177,6 +236,7 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
           explanation: res.explanation,
           sources: res.sources,
           sourceUnavailableReason: res.sourceUnavailableReason,
+          verification: res.verification,
         },
       }));
     } catch (err) {
@@ -296,6 +356,22 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
           showsVerticalScrollIndicator={false}
         >
         <ResponsiveContainer variant="content">
+          {showVerificationBanner &&
+          initialVerificationSummary &&
+          initialVerificationSummary.processedCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Đóng thông báo đối chứng câu hỏi"
+              onPress={() => setShowVerificationBanner(false)}
+            >
+              <InfoCallout
+                title={`AI vừa đối chứng lại ${initialVerificationSummary.processedCount} câu hỏi`}
+                body={`Đã chỉnh sửa ${initialVerificationSummary.revisedCount} câu và xác minh giữ nguyên ${initialVerificationSummary.confirmedCount} câu dựa trên tài liệu gốc & Web Search. Các câu liên quan đều có nhãn "Đã đối chứng lại". (Chạm để ẩn)`}
+                style={styles.callout}
+              />
+            </Pressable>
+          ) : null}
+
           {actionError ? (
             <InfoCallout tone="error" body={actionError} style={styles.callout} />
           ) : null}
@@ -315,10 +391,44 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
                     ? "KHÓ"
                     : "TRUNG BÌNH"}
               </Text>
-              <Text style={[styles.modeTag, { color: colors.textMuted }]}>
-                {isImmediate ? "Hiển thị đáp án ngay" : "Review cuối bài"}
-              </Text>
+              {isImmediate ? (
+                <Text style={[styles.modeTag, { color: colors.textMuted }]}>
+                  Hiển thị đáp án ngay
+                </Text>
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isCurrentFlagged ? "Bỏ đặt cờ câu hỏi này" : "Đặt cờ câu hỏi này để xem lại"
+                  }
+                  accessibilityState={{ selected: isCurrentFlagged }}
+                  onPress={handleToggleFlagCurrent}
+                  style={[
+                    styles.flagToggleBtn,
+                    {
+                      backgroundColor: isCurrentFlagged ? colors.errorSoft : colors.canvas,
+                      borderColor: isCurrentFlagged ? colors.error : colors.border,
+                    },
+                  ]}
+                >
+                  <Flag
+                    size={13}
+                    strokeWidth={2.2}
+                    color={isCurrentFlagged ? colors.error : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      styles.flagToggleText,
+                      { color: isCurrentFlagged ? colors.error : colors.textSecondary },
+                    ]}
+                  >
+                    {isCurrentFlagged ? "Đã đặt cờ" : "Đặt cờ"}
+                  </Text>
+                </Pressable>
+              )}
             </View>
+
+            <QuestionVerificationBadge status={currentQuestion.verificationStatus} />
 
             <RichMathText
               content={currentQuestion.questionText}
@@ -427,6 +537,8 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
                 />
               ) : null}
 
+              <QuestionVerificationCard verification={currentAnswer.verification} />
+
               <Text style={[styles.feedbackHint, { color: colors.textSecondary }]}>
                 {currentAnswer.isCorrect
                   ? "Bạn có thể đối chiếu slide nguồn cho câu này ở màn hình Review cuối bài."
@@ -442,6 +554,7 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
           questionIds={questionIds}
           currentIndex={currentIndex}
           answersByQuestion={answersByQuestion}
+          flaggedQuestionIds={isImmediate ? undefined : flaggedQuestionIds}
           expanded={paletteExpanded}
           isSubmitting={completeMutation.isPending}
           onToggle={() => setPaletteExpanded((prev) => !prev)}
@@ -546,6 +659,29 @@ export function QuizSessionPage({ quizId, attemptId, timerMinutes = 0 }: QuizSes
           />
         </View>
       </BottomSheetModal>
+
+      {!isImmediate ? (
+        <PreSubmitReviewModal
+          visible={preSubmitVisible}
+          questionIds={questionIds}
+          currentIndex={currentIndex}
+          answersByQuestion={answersByQuestion}
+          flaggedQuestionIds={flaggedQuestionIds}
+          remainingTimeLabel={
+            remainingSeconds !== null ? formatCountdown(remainingSeconds) : null
+          }
+          lowTime={lowTime}
+          isSubmitting={completeMutation.isPending}
+          onClose={() => setPreSubmitVisible(false)}
+          onJumpToQuestion={(idx) => {
+            setPreSubmitVisible(false);
+            setCurrentIndex(idx);
+          }}
+          onConfirmSubmit={() => {
+            void handleCompleteAttempt();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

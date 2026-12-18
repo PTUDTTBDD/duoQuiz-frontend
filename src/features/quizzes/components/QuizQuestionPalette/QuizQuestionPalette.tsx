@@ -10,9 +10,11 @@ import {
   useWindowDimensions,
   type LayoutChangeEvent,
 } from "react-native";
+import Svg, { Polygon } from "react-native-svg";
 import {
   ChevronDown,
   ChevronUp,
+  Flag,
   LayoutGrid,
 } from "@/components/ui/Icons/LucideIcons";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
@@ -33,6 +35,7 @@ export interface QuizQuestionPaletteProps {
   questionIds: readonly string[];
   currentIndex: number;
   answersByQuestion: Readonly<Record<string, RecordedAttemptAnswer | undefined>>;
+  flaggedQuestionIds?: ReadonlySet<string>;
   expanded: boolean;
   isSubmitting?: boolean;
   onToggle: () => void;
@@ -50,6 +53,7 @@ export function QuizQuestionPalette({
   questionIds,
   currentIndex,
   answersByQuestion,
+  flaggedQuestionIds,
   expanded,
   isSubmitting = false,
   onToggle,
@@ -71,8 +75,8 @@ export function QuizQuestionPalette({
     [questionIds.length, columns]
   );
   const stats = useMemo(
-    () => summarizePaletteStats(questionIds, answersByQuestion),
-    [questionIds, answersByQuestion]
+    () => summarizePaletteStats(questionIds, answersByQuestion, flaggedQuestionIds),
+    [questionIds, answersByQuestion, flaggedQuestionIds]
   );
 
   const isImmediate = mode === "IMMEDIATE";
@@ -291,6 +295,24 @@ export function QuizQuestionPalette({
                     Chưa làm ({stats.unansweredCount})
                   </Text>
                 </View>
+
+                {!isImmediate ? (
+                  <View style={styles.legendItem}>
+                    <View
+                      style={[
+                        styles.legendFlagSwatch,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                      ]}
+                    >
+                      <Svg width={7} height={7} viewBox="0 0 10 10" style={styles.flagCornerTriangle}>
+                        <Polygon points="0,0 10,0 10,10" fill={colors.error} />
+                      </Svg>
+                    </View>
+                    <Text style={[styles.legendLabel, { color: colors.textSecondary }]}>
+                      Đặt cờ ({stats.flaggedCount})
+                    </Text>
+                  </View>
+                ) : null}
               </View>
 
               <ScrollView
@@ -312,6 +334,7 @@ export function QuizQuestionPalette({
 
                       const qId = questionIds[questionIdx];
                       const isCurrent = questionIdx === currentIndex;
+                      const isFlagged = !isImmediate && Boolean(flaggedQuestionIds?.has(qId));
                       const visual = resolveQuestionCellVisual({
                         mode,
                         isCurrent,
@@ -323,7 +346,7 @@ export function QuizQuestionPalette({
                         <Pressable
                           key={qId}
                           accessibilityRole="button"
-                          accessibilityLabel={`Câu ${questionIdx + 1}`}
+                          accessibilityLabel={`Câu ${questionIdx + 1}${isFlagged ? " (đã đặt cờ)" : ""}`}
                           accessibilityState={{ selected: isCurrent }}
                           onPress={() => {
                             onSelectQuestion(questionIdx);
@@ -338,6 +361,17 @@ export function QuizQuestionPalette({
                             },
                           ]}
                         >
+                          {isFlagged ? (
+                            <Svg
+                              pointerEvents="none"
+                              width={12}
+                              height={12}
+                              viewBox="0 0 12 12"
+                              style={styles.flagCornerTriangle}
+                            >
+                              <Polygon points="0,0 12,0 12,12" fill={colors.error} />
+                            </Svg>
+                          ) : null}
                           <Text style={[styles.cellText, { color: visual.textColor }]}>
                             {questionIdx + 1}
                           </Text>
@@ -396,6 +430,13 @@ export function QuizQuestionPalette({
                   </Text>
                   <Text style={[styles.miniStatText, { color: colors.error }]}>
                     ✕{stats.wrongCount}
+                  </Text>
+                </View>
+              ) : !isImmediate && stats.flaggedCount > 0 ? (
+                <View style={[styles.flagCountPill, { backgroundColor: colors.errorSoft }]}>
+                  <Flag size={11} strokeWidth={2.4} color={colors.error} />
+                  <Text style={[styles.flagCountText, { color: colors.error }]}>
+                    {stats.flaggedCount}
                   </Text>
                 </View>
               ) : null}

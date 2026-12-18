@@ -83,6 +83,10 @@ export function QuestionEvidenceDockPanel({
     inputRange: [0, 1],
     outputRange: [drawerHeight, 0],
   });
+  const backdropOpacity = slideAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 0.28],
+  });
 
   const isCorrect = evidence.status === "correct";
   const isWrong = evidence.status === "wrong";
@@ -111,7 +115,24 @@ export function QuestionEvidenceDockPanel({
   return (
     <>
       {isDrawerMounted ? (
-        <View style={styles.overlayHost} pointerEvents="box-none">
+        <View style={styles.overlayHost} pointerEvents={expanded ? "auto" : "none"}>
+          <Animated.View
+            style={[
+              styles.backdrop,
+              {
+                backgroundColor: colors.overlay,
+                opacity: backdropOpacity,
+              },
+            ]}
+          >
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chạm vào vùng ngoài để thu gọn câu hỏi và đáp án"
+              onPress={onClose}
+              style={styles.backdropPressable}
+            />
+          </Animated.View>
+
           <Animated.View
             onLayout={handleDrawerLayout}
             pointerEvents={expanded ? "auto" : "none"}
@@ -124,9 +145,14 @@ export function QuestionEvidenceDockPanel({
               },
             ]}
           >
-            <View style={styles.handleWrap}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Thu gọn câu hỏi và đáp án"
+              onPress={onClose}
+              style={styles.handleWrap}
+            >
               <View style={[styles.handle, { backgroundColor: colors.border }]} />
-            </View>
+            </Pressable>
 
             <ResponsiveContainer variant="content">
               <View style={styles.drawerHeaderRow}>
