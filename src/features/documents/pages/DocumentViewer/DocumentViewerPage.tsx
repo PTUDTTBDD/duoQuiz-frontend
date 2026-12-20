@@ -49,6 +49,7 @@ import {
   resolveQuestionEvidenceSummary,
 } from "@/features/documents/utils/question-evidence";
 import { useAttemptQuery } from "@/features/quizzes/hooks/useQuizzes";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import {
   clampPanOffset,
   clampZoom,
@@ -114,6 +115,16 @@ export function DocumentViewerPage({
     setEvidenceExpanded(false);
     autoZoomAppliedRef.current = false;
   }, [initialPage, highlightBbox, questionId]);
+
+  const hasHighlightBbox = Boolean(highlightBbox);
+  useEffect(() => {
+    if (!questionId && !hasHighlightBbox) return;
+    void trackEvent("source_slide_opened", {
+      page_number: initialPage > 0 ? initialPage : 1,
+      has_bbox: hasHighlightBbox,
+      has_question_evidence: Boolean(questionId),
+    });
+  }, [documentId, hasHighlightBbox, initialPage, questionId]);
 
   const detailQuery = useDocumentDetailQuery(documentId);
   const attemptQuery = useAttemptQuery(attemptId);

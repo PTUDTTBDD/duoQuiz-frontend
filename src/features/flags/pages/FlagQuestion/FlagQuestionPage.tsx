@@ -11,6 +11,7 @@ import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { RichMathText } from "@/components/ui/RichMathText/RichMathText";
 import { flagQuestion, type FlagReasonCode } from "@/features/flags/api/flags.api";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./FlagQuestionPage.styles";
@@ -67,6 +68,10 @@ export function FlagQuestionPage({ questionId, questionPreview }: FlagQuestionPa
       await flagQuestion(questionId, {
         reasonCode,
         ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      void trackEvent("question_flagged", {
+        reason_code: reasonCode,
+        has_note: Boolean(note.trim()),
       });
       await queryClient.invalidateQueries({ queryKey: ["quizzes"] });
       setSubmitted(true);

@@ -17,6 +17,10 @@ expo-env.d.ts
 android/
 ios/
 
+# Firebase native config (injected via GitHub Secret GOOGLE_SERVICES_JSON_BASE64 on CI)
+google-services.json
+GoogleService-Info.plist
+
 # Environment
 .env
 .env.local

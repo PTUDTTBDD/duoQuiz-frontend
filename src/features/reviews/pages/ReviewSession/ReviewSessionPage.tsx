@@ -16,6 +16,7 @@ import { QuestionMediaGallery } from "@/components/ui/QuestionMediaGallery/Quest
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { RichMathText } from "@/components/ui/RichMathText/RichMathText";
 import { formatNextDueLabel } from "@/features/notifications/reminder-schedule";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { recordSourceOpened, type QuestionSource } from "@/features/quizzes/api/quizzes.api";
 import {
   QuestionVerificationBadge,
@@ -132,6 +133,18 @@ export function ReviewSessionPage({ scope = "due", subjectId }: ReviewSessionPag
   };
 
   const handleFinishSession = () => {
+    const accuracyPct =
+      sessionStats.reviewedCount > 0
+        ? Math.round((sessionStats.correctCount / sessionStats.reviewedCount) * 100)
+        : 0;
+    void trackEvent("review_session_completed", {
+      scope: isEarlyScope ? "early" : "due",
+      total_cards: sessionStats.reviewedCount,
+      correct_count: sessionStats.correctCount,
+      promoted_count: sessionStats.promotedCount,
+      reset_count: sessionStats.resetCount,
+      accuracy_pct: accuracyPct,
+    });
     router.replace({
       pathname: "/review/completed",
       params: {

@@ -14,6 +14,7 @@ import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/Respons
 import { registerWithEmail } from "@/features/auth/api/auth.api";
 import { GoogleSignInError, signInWithGoogle } from "@/features/auth/services/google-signin.service";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./SignUpPage.styles";
@@ -68,6 +69,7 @@ export function SignUpPage() {
         fullName: values.fullName.trim(),
       });
       await setSession(session, "email");
+      void trackEvent("auth_signup", { method: "email" });
       setRegisteredSuccess(true);
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -89,6 +91,7 @@ export function SignUpPage() {
         return;
       }
       const { hasSeenOnboarding: seen } = await setSession(result.session, "google");
+      void trackEvent("auth_signup", { method: "google" });
       if (seen) {
         router.replace("/(tabs)/home");
       } else {

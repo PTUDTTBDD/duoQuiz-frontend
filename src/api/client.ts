@@ -6,6 +6,7 @@ import {
   getRefreshToken,
   saveAuthTokens,
 } from "@/lib/secure-storage";
+import { trackApiMetric } from "@/features/monitoring/firebase-monitoring.service";
 
 const DEFAULT_TIMEOUT_MS = 12_000;
 
@@ -226,18 +227,55 @@ export async function apiRequest<T>(
     return fetchWithTimeout(buildApiUrl(API_BASE_URL, path), { ...init, headers }, timeoutMs);
   };
 
-  let response = await execute();
+  const startedAt = Date.now();
+  const method = (init.method ?? "GET").toUpperCase();
 
-  if (response.status === 401 && !skipAuth && !skipAuthRefresh) {
-    const nextAccessToken = await performSingleFlightRefresh();
-    if (nextAccessToken) {
-      response = await execute(nextAccessToken);
+  let response: Response;
+  try {
+    response = await execute();
+
+    if (response.status === 401 && !skipAuth && !skipAuthRefresh) {
+      const nextAccessToken = await performSingleFlightRefresh();
+      if (nextAccessToken) {
+        response = await execute(nextAccessToken);
+      }
     }
+  } catch (error) {
+    if (error instanceof ApiClientError) {
+      void trackApiMetric({
+        path,
+        method,
+        status: error.status,
+        durationMs: Date.now() - startedAt,
+        ok: false,
+        errorCode: error.code,
+      });
+    }
+    throw error;
   }
+
+  const durationMs = Date.now() - startedAt;
 
   if (!response.ok) {
-    throw await parseErrorResponse(response);
+    const apiError = await parseErrorResponse(response);
+    void trackApiMetric({
+      path,
+      method,
+      status: apiError.status,
+      durationMs,
+      ok: false,
+      errorCode: apiError.code,
+    });
+    throw apiError;
   }
+
+  void trackApiMetric({
+    path,
+    method,
+    status: response.status,
+    durationMs,
+    ok: true,
+  });
 
   if (response.status === 204) {
     return undefined as T;

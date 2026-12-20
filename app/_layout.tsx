@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack, useRouter, useSegments, type Href } from "expo-router";
+import { Stack, usePathname, useRouter, useSegments, type Href } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { PaperProvider } from "react-native-paper";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/api/query-client";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { MonitoringErrorBoundary } from "@/features/monitoring/MonitoringErrorBoundary";
+import {
+  initializeMonitoring,
+  setMonitoringUser,
+  trackScreenView,
+} from "@/features/monitoring/firebase-monitoring.service";
 import {
   cancelAllStudyReminders,
   configureNotificationsRuntime,
@@ -26,6 +32,28 @@ import { ThemeProvider } from "@/theme/ThemeProvider";
 
 function OtaUpdatesWatcher() {
   useAutoOtaUpdates();
+  return null;
+}
+
+function MonitoringWatcher() {
+  const pathname = usePathname();
+  const isHydrated = useAuthStore((state) => state.isHydrated);
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+
+  useEffect(() => {
+    void initializeMonitoring();
+  }, []);
+
+  useEffect(() => {
+    if (!pathname) return;
+    void trackScreenView(pathname);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    void setMonitoringUser(userId);
+  }, [isHydrated, userId]);
+
   return null;
 }
 
@@ -251,19 +279,22 @@ export default function RootLayout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <ThemeProvider>
-            <PaperProvider>
-              <OtaUpdatesWatcher />
-              <AuthBootstrapWatcher />
-              <SessionExpirationGuard />
-              <StudyReminderSyncWatcher />
-              <Stack screenOptions={{ headerShown: false }} />
-            </PaperProvider>
-          </ThemeProvider>
-        </QueryClientProvider>
-      </SafeAreaProvider>
+      <MonitoringErrorBoundary>
+        <SafeAreaProvider>
+          <QueryClientProvider client={queryClient}>
+            <ThemeProvider>
+              <PaperProvider>
+                <MonitoringWatcher />
+                <OtaUpdatesWatcher />
+                <AuthBootstrapWatcher />
+                <SessionExpirationGuard />
+                <StudyReminderSyncWatcher />
+                <Stack screenOptions={{ headerShown: false }} />
+              </PaperProvider>
+            </ThemeProvider>
+          </QueryClientProvider>
+        </SafeAreaProvider>
+      </MonitoringErrorBoundary>
     </GestureHandlerRootView>
   );
 }

@@ -25,6 +25,7 @@ import {
   useSubjectsQuery,
   useUpdateSubjectMutation,
 } from "@/features/subjects/hooks/useSubjects";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./SubjectsPage.styles";
@@ -110,6 +111,10 @@ export function SubjectsPage() {
           name: trimmedName,
           description: trimmedDesc || null,
           color: selectedColor,
+        });
+        void trackEvent("subject_created", {
+          source: "subjects_sheet",
+          has_description: Boolean(trimmedDesc),
         });
       }
       setFormSheetVisible(false);

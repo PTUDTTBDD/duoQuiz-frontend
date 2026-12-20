@@ -25,6 +25,7 @@ import {
   type UploadQueueItemState,
 } from "@/features/documents/services/pdf-upload.service";
 import { useSubjectsQuery } from "@/features/subjects/hooks/useSubjects";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { formatFileSize, MAX_PDF_PAGES, validatePdfFile } from "@/lib/file-validation";
 import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
@@ -157,6 +158,21 @@ export function UploadPage({ initialSubjectId }: UploadPageProps) {
 
     // Nếu tải đúng 1 tệp và đã đưa vào hàng đợi xử lý thành công -> mở thẳng màn tiến độ (S06)
     const queuedItems = finalResults.filter((item) => item.status === "queued" && item.document);
+    const failedCount = finalResults.filter((item) => item.status === "failed").length;
+    const cancelledCount = finalResults.filter((item) => item.status === "cancelled").length;
+    if (queuedItems.length > 0) {
+      void trackEvent("pdf_upload_completed", {
+        total_files: assetsToUpload.length,
+        queued_count: queuedItems.length,
+        failed_count: failedCount,
+        cancelled_count: cancelledCount,
+      });
+    } else if (failedCount > 0) {
+      void trackEvent("pdf_upload_failed", {
+        total_files: assetsToUpload.length,
+        failed_count: failedCount,
+      });
+    }
     if (assetsToUpload.length === 1 && queuedItems.length === 1 && queuedItems[0].document) {
       router.replace(`/documents/${queuedItems[0].document.id}/status` as Href);
     }

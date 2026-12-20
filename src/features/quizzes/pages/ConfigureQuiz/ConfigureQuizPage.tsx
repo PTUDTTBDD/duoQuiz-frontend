@@ -24,6 +24,7 @@ import type { AttemptMode, QuizDifficulty } from "@/features/quizzes/api/quizzes
 import { useGenerateQuizMutation } from "@/features/quizzes/hooks/useQuizzes";
 import { previewChatPromptIntent } from "@/features/quizzes/utils/prompt-parser";
 import { useSubjectsQuery } from "@/features/subjects/hooks/useSubjects";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import {
   DEFAULT_QUIZ_QUESTION_COUNT,
   MAX_QUIZ_QUESTION_COUNT,
@@ -169,12 +170,23 @@ export function ConfigureQuizPage({
     const trimmedPrompt = customPrompt.trim();
 
     try {
+      const clampedCount = clampQuizQuestionCount(questionCount);
       const result = await generateMutation.mutateAsync({
         subjectId: selectedSubjectId,
         documentIds: selectedDocIds,
-        questionCount: clampQuizQuestionCount(questionCount),
+        questionCount: clampedCount,
         difficulty,
         ...(trimmedPrompt ? { customPrompt: trimmedPrompt } : {}),
+      });
+
+      void trackEvent("quiz_generated", {
+        question_count: clampedCount,
+        difficulty,
+        mode,
+        doc_count: selectedDocIds.length,
+        cache_hit: result.cacheHit,
+        has_custom_prompt: Boolean(trimmedPrompt),
+        timer_enabled: mode === "REVIEW_AFTER_SUBMIT" && timerEnabled,
       });
 
       router.replace({
@@ -187,6 +199,12 @@ export function ConfigureQuizPage({
         },
       } as Href);
     } catch (err) {
+      void trackEvent("quiz_generation_failed", {
+        error_code: err instanceof ApiClientError ? err.code : "UNKNOWN",
+        difficulty,
+        mode,
+        has_custom_prompt: Boolean(trimmedPrompt),
+      });
       if (
         err instanceof ApiClientError &&
         (err.code === "PROMPT_CONSTRAINT_VIOLATION" || err.code === "PROMPT_NO_MATCHING_CONTENT")

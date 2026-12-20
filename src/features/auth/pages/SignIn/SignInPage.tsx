@@ -14,6 +14,7 @@ import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/Respons
 import { loginWithEmail } from "@/features/auth/api/auth.api";
 import { GoogleSignInError, signInWithGoogle } from "@/features/auth/services/google-signin.service";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { useResponsive } from "@/theme/responsive";
 import { styles } from "./SignInPage.styles";
@@ -58,6 +59,7 @@ export function SignInPage() {
         password: values.password,
       });
       const { hasSeenOnboarding } = await setSession(session, "email");
+      void trackEvent("auth_login", { method: "email" });
       router.replace((hasSeenOnboarding ? "/(tabs)/home" : "/onboarding") as Href);
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -79,6 +81,7 @@ export function SignInPage() {
         return;
       }
       const { hasSeenOnboarding } = await setSession(result.session, "google");
+      void trackEvent("auth_login", { method: "google" });
       router.replace((hasSeenOnboarding ? "/(tabs)/home" : "/onboarding") as Href);
     } catch (error) {
       if (error instanceof GoogleSignInError || error instanceof ApiClientError) {

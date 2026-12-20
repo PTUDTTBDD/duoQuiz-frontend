@@ -28,6 +28,7 @@ import { TimeWheelPicker } from "@/components/ui/TimeWheelPicker/TimeWheelPicker
 import { logoutSession, updateCurrentUser } from "@/features/auth/api/auth.api";
 import { signOutGoogleSafely } from "@/features/auth/services/google-signin.service";
 import { useAuthStore } from "@/features/auth/store/auth.store";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import {
   getReminderPermissionStatus,
   inspectScheduledStudyReminders,
@@ -260,6 +261,11 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
       const inspection = await inspectScheduledStudyReminders(updated.id);
       setScheduledInspection(inspection);
       setNow(new Date());
+      void trackEvent("reminder_updated", {
+        enabled: updated.reminderEnabled,
+        has_next_fire: Boolean(syncResult.nextFireAt),
+        sync_status: syncResult.status,
+      });
 
       if (updated.reminderEnabled && syncResult.status === "error") {
         setFeedback({
@@ -325,6 +331,7 @@ export function ProfilePage({ initialSection = "menu" }: ProfilePageProps) {
         await logoutSession(refreshToken).catch(() => undefined);
       }
       await signOutGoogleSafely();
+      void trackEvent("auth_logout");
       await clearSession();
       setLogoutSheetVisible(false);
       router.replace("/(auth)/sign-in");

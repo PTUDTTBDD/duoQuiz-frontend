@@ -9,6 +9,7 @@ import { InfoCallout } from "@/components/ui/InfoCallout/InfoCallout";
 import { KeyboardAwareScrollView } from "@/components/ui/KeyboardAwareScrollView/KeyboardAwareScrollView";
 import { ResponsiveContainer } from "@/components/ui/ResponsiveContainer/ResponsiveContainer";
 import { useCreateSubjectMutation } from "@/features/subjects/hooks/useSubjects";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import { safeGoBack } from "@/lib/navigation";
 import { useAppTheme } from "@/theme/ThemeProvider";
 import { styles } from "./CreateSubjectPage.styles";
@@ -36,6 +37,10 @@ export function CreateSubjectPage() {
         name: trimmed,
         description: description.trim() || null,
         color: "#675ED0",
+      });
+      void trackEvent("subject_created", {
+        source: "standalone_page",
+        has_description: Boolean(description.trim()),
       });
       safeGoBack(router, "/(tabs)/subjects" as Href);
     } catch (err) {

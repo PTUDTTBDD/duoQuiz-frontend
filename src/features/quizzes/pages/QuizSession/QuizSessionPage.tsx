@@ -31,6 +31,7 @@ import {
   useCompleteAttemptMutation,
   useSubmitAnswerMutation,
 } from "@/features/quizzes/hooks/useQuizzes";
+import { trackEvent } from "@/features/monitoring/firebase-monitoring.service";
 import {
   clearAttemptFlaggedQuestionIds,
   getAttemptFlaggedQuestionIds,
@@ -139,7 +140,18 @@ export function QuizSessionPage({
     setSubmitModalVisible(false);
     setPreSubmitVisible(false);
     try {
-      await completeMutation.mutateAsync();
+      const completed = await completeMutation.mutateAsync();
+      const totalQuestions = completed.review.length || questions.length;
+      const correctCount = completed.review.filter((item) => item.isCorrect).length;
+      const accuracyPct =
+        totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+      void trackEvent("quiz_completed", {
+        mode: completed.attempt.mode,
+        total_questions: totalQuestions,
+        correct_count: correctCount,
+        accuracy_pct: accuracyPct,
+        flagged_count: flaggedQuestionIds.size,
+      });
       await clearAttemptFlaggedQuestionIds(attemptId);
       router.replace({
         pathname: "/quizzes/[quizId]/result",
@@ -152,7 +164,7 @@ export function QuizSessionPage({
           : "Không thể nộp bài lúc này. Vui lòng thử lại."
       );
     }
-  }, [attemptId, completeMutation, quizId, router]);
+  }, [attemptId, completeMutation, flaggedQuestionIds.size, questions.length, quizId, router]);
 
   // Optional countdown timer for REVIEW_AFTER_SUBMIT test mode
   useEffect(() => {

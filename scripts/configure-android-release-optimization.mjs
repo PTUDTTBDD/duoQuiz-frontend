@@ -59,13 +59,17 @@ if (!buildGradle.includes("useLegacyPackaging")) {
   fs.writeFileSync(appBuildGradlePath, buildGradle, "utf8");
 }
 
-// 3. Bổ sung ProGuard/R8 keep rules an toàn cho Google Sign-In và Expo Modules
+// 3. Bổ sung ProGuard/R8 keep rules an toàn cho Google Sign-In, Firebase và Expo Modules
 const KEEP_MARKER = "# DuoQuiz Release R8 Keep Rules";
 const keepRules = `
 ${KEEP_MARKER}
+-keepattributes SourceFile,LineNumberTable
+-keep public class * extends java.lang.Exception
 -keep class com.reactnativegooglesignin.** { *; }
 -keep class com.google.android.gms.auth.** { *; }
 -keep class com.google.android.gms.common.** { *; }
+-keep class io.invertase.firebase.** { *; }
+-keep class com.google.firebase.** { *; }
 -keep class expo.modules.** { *; }
 `;
 
@@ -80,5 +84,5 @@ console.log("- reactNativeArchitectures=arm64-v8a,armeabi-v7a (bỏ x86/x86_64)"
 console.log("- android.enableMinifyInReleaseBuilds=true (R8)");
 console.log("- android.enableShrinkResourcesInReleaseBuilds=true (R8)");
 console.log("- expo.useLegacyPackaging=true (nén thư viện .so trong APK)");
-console.log("- Đã bổ sung ProGuard keep rules cho Google Sign-In và Expo Modules.");
+console.log("- Đã bổ sung ProGuard keep rules cho Google Sign-In, Firebase và Expo Modules.");
 
